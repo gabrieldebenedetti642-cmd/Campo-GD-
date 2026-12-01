@@ -705,3 +705,4 @@ table.fc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .fc-fact-txt { display: inline-block; max-width: 300px; white-space: normal; line-height: 1.25; vertical-align: middle; }
 .field-hint { font-size: 11px; color: var(--ink-muted); line-height: 1.3; }
 @media (max-width: 640px) { .fc-fact-txt { max-width: 135px; } .fc-table tr.fc-factura td:first-child { padding-left: 34px; } .fc-niv-txt { display: none; } }
+.data-table td.fc-precio-cab { font-weight: 600; color: var(--green-dark); }
