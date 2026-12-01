@@ -258,7 +258,7 @@ function recomputeComercial() {
   const kgCompraTotal = lotesCompra.reduce((s, l) => s + (l.kgCompra || 0), 0);
   const cabezasCompraTotal = lotesCompra.reduce((s, l) => s + (l.cantidad || 0), 0);
   const costoUSDTotal = lotesCompra.reduce(
-    (s, l) => s + aUSD((l.kgCompra || 0) * (l.precioCompra || 0) * (1 + (l.comisionCompra || 0) / 100), l.moneda, cotizacion), 0
+    (s, l) => s + aUSD((l.kgCompra || 0) * (l.precioCompra || 0) * (1 + (l.comisionCompra || 0) / 100) + (l.fleteCompra || 0), l.moneda, cotizacion), 0
   );
 
   const kgVentaTotal = lotesVenta.reduce((s, l) => s + (l.kgVenta || 0), 0);

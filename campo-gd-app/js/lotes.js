@@ -18,8 +18,11 @@ let unsub = null;
 const num = (n, dec = 0) => n.toLocaleString("es-AR", { maximumFractionDigits: dec });
 
 // Comisión de intermediario (en %). En la compra se SUMA al costo; en la venta se RESTA al ingreso.
+// El flete de la compra es un monto total (en la moneda del lote) que también se SUMA al costo del ganado.
+// La comisión se calcula sobre los animales (kg x precio), no sobre el flete.
 const pct = (v) => Math.min(100, Math.max(0, parseFloat(v) || 0));
-const costoDe = (it) => (it.kgCompra || 0) * (it.precioCompra || 0) * (1 + pct(it.comisionCompra) / 100);
+const fleteDe = (it) => Math.max(0, parseFloat(it.fleteCompra) || 0);
+const costoDe = (it) => (it.kgCompra || 0) * (it.precioCompra || 0) * (1 + pct(it.comisionCompra) / 100) + fleteDe(it);
 const ingresoDe = (it) => (it.kgVenta || 0) * (it.precioVenta || 0) * (1 - pct(it.comisionVenta) / 100);
 
 export function renderLotes(container) {
@@ -82,6 +85,9 @@ function buildForm() {
   fPrecioCompra.querySelector("input").step = "0.01";
   const fComCompra = fieldInput("Comisión compra (%)", "number", "lote-com-compra", "");
   Object.assign(fComCompra.querySelector("input"), { step: "0.01", min: "0", max: "100", placeholder: "0" });
+  const fFlete = fieldInput("Flete compra (total)", "number", "lote-flete-compra", "");
+  Object.assign(fFlete.querySelector("input"), { step: "0.01", min: "0", placeholder: "0" });
+  fFlete.title = "Monto total del flete, en la moneda del lote. Se suma al costo del ganado.";
   const cancelBtn = el("button", { class: "btn btn-ghost", type: "button", id: "lote-cancel-btn", style: "display:none" }, "Cancelar");
   cancelBtn.addEventListener("click", cancelEditCompra);
   const btnRow = el("div", { class: "field" }, [
@@ -91,7 +97,7 @@ function buildForm() {
       cancelBtn,
     ]),
   ]);
-  [fId, fCategoria, fCantidad, fMoneda, fFechaCompra, fKgCompra, fPrecioCompra, fComCompra, btnRow]
+  [fId, fCategoria, fCantidad, fMoneda, fFechaCompra, fKgCompra, fPrecioCompra, fComCompra, fFlete, btnRow]
     .forEach((f) => form.appendChild(f));
 
   form.addEventListener("submit", async (e) => {
@@ -105,6 +111,7 @@ function buildForm() {
       kgCompra: parseFloat(document.getElementById("lote-kg-compra").value) || 0,
       precioCompra: parseFloat(document.getElementById("lote-precio-compra").value) || 0,
       comisionCompra: pct(document.getElementById("lote-com-compra").value),
+      fleteCompra: Math.max(0, parseFloat(document.getElementById("lote-flete-compra").value) || 0),
     };
     if (!data.idLote || !data.fechaCompra || data.cantidad <= 0 || data.kgCompra <= 0 || data.precioCompra <= 0) {
       toast("Completá ID, fecha, cantidad, kg y precio de la compra", true);
@@ -157,6 +164,7 @@ function startEditCompra(it) {
   document.getElementById("lote-kg-compra").value = it.kgCompra || "";
   document.getElementById("lote-precio-compra").value = it.precioCompra || "";
   document.getElementById("lote-com-compra").value = it.comisionCompra || "";
+  document.getElementById("lote-flete-compra").value = it.fleteCompra || "";
   document.getElementById("lote-submit-btn").textContent = "Guardar cambios";
   document.getElementById("lote-cancel-btn").style.display = "";
   document.getElementById("lote-id").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -239,7 +247,9 @@ function openVenta(it) {
     `Compra: ${it.cantidad || 0} cab. ${it.categoria || ""} el ${fmtDate(it.fechaCompra)} · ` +
     `${num(it.kgCompra || 0, 1)} kg a ${mon} ${num(it.precioCompra || 0, 2)}/kg` +
     (pct(it.comisionCompra) > 0 ? ` + ${num(pct(it.comisionCompra), 2)}% de comisión` : "") +
-    ` (costo ${mon} ${num(costoDe(it))}). La venta se carga en ${mon}, la moneda del lote.`;
+    (fleteDe(it) > 0 ? ` + flete ${mon} ${num(fleteDe(it))}` : "") +
+    ` (costo ${mon} ${num(costoDe(it))}` + (it.cantidad > 0 ? `, ${mon} ${num(costoDe(it) / it.cantidad, 1)} por cabeza` : "") +
+    `). La venta se carga en ${mon}, la moneda del lote.`;
   document.getElementById("lote-v-fecha").value = it.fechaVenta || todayISO();
   document.getElementById("lote-v-kg").value = yaVendido ? it.kgVenta : "";
   document.getElementById("lote-v-precio").value = yaVendido ? it.precioVenta : "";
@@ -295,6 +305,7 @@ function updateVentaPreview() {
   box.style.color = "";
   box.textContent =
     `Ingreso ${mon} ${num(ingreso)}` +
+    (it.cantidad > 0 ? ` (${mon} ${num(ingreso / it.cantidad, 1)} por cabeza)` : "") +
     (com > 0 ? ` (${mon} ${num(bruto)} menos ${num(com, 2)}% de comisión = ${mon} ${num(bruto - ingreso)})` : "") +
     ` · Margen ${mon} ${num(margen)}` +
     (it.cantidad > 0 ? ` (${mon} ${num(margen / it.cantidad)} por cabeza)` : "") +
@@ -330,8 +341,11 @@ function calc(it) {
   const dias = it.fechaCompra ? daysBetween(it.fechaCompra, it.fechaVenta || todayISO()) : null;
   const gdp = vendido && dias > 0 && it.cantidad > 0 ? margenKg / it.cantidad / dias : null;
   const margenCabeza = vendido && it.cantidad > 0 ? margen / it.cantidad : null;
+  // precio promedio por cabeza = total dividido la cantidad de cabezas
+  const compraCabeza = it.cantidad > 0 ? costoTotal / it.cantidad : null;
+  const ventaCabeza = vendido && it.cantidad > 0 ? ingresoTotal / it.cantidad : null;
   const estado = vendido ? "Vendido" : "En campo";
-  return { costoTotal, ingresoTotal, margen, margenKg, dias, gdp, margenCabeza, estado, vendido };
+  return { costoTotal, ingresoTotal, margen, margenKg, dias, gdp, margenCabeza, compraCabeza, ventaCabeza, estado, vendido };
 }
 
 function renderAll() {
@@ -377,9 +391,13 @@ function renderTable() {
   const table = el("table", { class: "data-table" });
   table.appendChild(el("thead", {}, el("tr", {}, [
     el("th", {}, "ID"), el("th", {}, "Categoría"), el("th", {}, "Cant."), el("th", {}, "Moneda"),
-    el("th", {}, "F. compra"), el("th", {}, "Kg compra"), el("th", {}, "Comisión"), el("th", {}, "Costo"),
+    el("th", {}, "F. compra"), el("th", {}, "Kg compra"), el("th", {}, "Comisión"),
+    el("th", { title: "Flete de la compra (total). Ya está sumado al costo" }, "Flete"), el("th", {}, "Costo"),
+    el("th", { title: "Costo total dividido la cantidad de cabezas (incluye la comisión y el flete de la compra)" }, "Compra x cab."),
     el("th", {}, "F. venta"), el("th", {}, "Kg venta"), el("th", {}, "Ingreso"),
-    el("th", {}, "Margen"), el("th", {}, "Días"), el("th", {}, "GDP"), el("th", {}, "$/cab"),
+    el("th", { title: "Ingreso total dividido la cantidad de cabezas (ya sin la comisión de venta)" }, "Venta x cab."),
+    el("th", {}, "Margen"), el("th", {}, "Días"), el("th", {}, "GDP"),
+    el("th", { title: "Margen dividido la cantidad de cabezas" }, "Margen x cab."),
     el("th", {}, "Estado"), el("th", {}, "Usuario"), el("th", {}, ""),
   ])));
   const tbody = el("tbody");
@@ -395,14 +413,17 @@ function renderTable() {
       el("td", {}, fmtDate(it.fechaCompra)),
       el("td", { class: "num" }, num(it.kgCompra || 0, 1)),
       el("td", { class: "num" }, comisionTxt(it, c.vendido)),
+      el("td", { class: "num" }, fleteDe(it) > 0 ? num(fleteDe(it)) : "-"),
       el("td", { class: "num" }, num(c.costoTotal || 0)),
+      el("td", { class: "num fc-precio-cab" }, c.compraCabeza === null ? "-" : num(c.compraCabeza, 1)),
       el("td", {}, it.fechaVenta ? fmtDate(it.fechaVenta) : "-"),
       el("td", { class: "num" }, c.vendido ? num(it.kgVenta, 1) : "-"),
       el("td", { class: "num" }, c.ingresoTotal === null ? "-" : num(c.ingresoTotal)),
+      el("td", { class: "num fc-precio-cab" }, c.ventaCabeza === null ? "-" : num(c.ventaCabeza, 1)),
       el("td", { class: "num " + margenClass }, c.margen === null ? "-" : num(c.margen)),
       el("td", { class: "num" }, c.dias === null ? "-" : String(c.dias)),
       el("td", { class: "num" }, c.gdp === null ? "-" : c.gdp.toFixed(3)),
-      el("td", { class: "num" }, c.margenCabeza === null ? "-" : c.margenCabeza.toFixed(1)),
+      el("td", { class: "num" }, c.margenCabeza === null ? "-" : num(c.margenCabeza, 1)),
       el("td", {}, el("span", { class: "badge " + (c.vendido ? "ars" : "usd") }, c.estado)),
       el("td", {}, [
         el("span", { title: "Cargó la compra" }, usuarioBadge(it.usuario)),
