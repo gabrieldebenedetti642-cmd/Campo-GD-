@@ -3,7 +3,10 @@ export const CATEGORIAS_HACIENDA = [
   "Vaquillonas 1-2", "Vaquillonas 2-3", "Terneros", "Terneras", "Toros"
 ];
 
-export const MOTIVOS_EXISTENCIAS = ["Nacimiento", "Compra", "Cambio de categoría", "Venta", "Muerte", "Otro"];
+// "Traslado entre DICOSE" se carga una vez y se guarda como dos movimientos (una salida del DICOSE de origen
+// y una entrada al de destino): el stock total no cambia, solo pasa de un DICOSE al otro.
+export const MOTIVO_TRASLADO = "Traslado entre DICOSE";
+export const MOTIVOS_EXISTENCIAS = ["Nacimiento", "Compra", "Cambio de categoría", "Venta", "Muerte", MOTIVO_TRASLADO, "Otro"];
 
 // Equivalencia en Unidad Ganadera (UG) por categoría — 1 UG = una vaca de
 // ~380-400 kg que gesta y desteta un ternero. Tabla basada en Cocimano et al.
