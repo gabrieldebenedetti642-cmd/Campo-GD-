@@ -296,7 +296,7 @@ function monthlyTotals(list, year, currencyFilter) {
 const CHART_GREEN = "#1B5E20";
 const CHART_GOLD = "#C9A227";
 const CHART_RED = "#B3261E";
-const PALETTE = ["#1B5E20", "#C9A227", "#5C7F67", "#8A6D1D", "#2E7D32", "#9E7B1E", "#405C48", "#B08B2A", "#6D4C41"];
+const PALETTE = ["#1B5E20", "#C9A227", "#5C7F67", "#8A6D1D", "#2E7D32", "#9E7B1E", "#405C48", "#B08B2A"];
 
 function drawCharts(ingY, egY) {
   const labels = Array.from({ length: 12 }, (_, m) => monthLabel(selectedYear, m));

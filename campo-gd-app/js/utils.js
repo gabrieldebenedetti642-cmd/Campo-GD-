@@ -3,10 +3,7 @@ export const CATEGORIAS_HACIENDA = [
   "Vaquillonas 1-2", "Vaquillonas 2-3", "Terneros", "Terneras", "Toros"
 ];
 
-// "Traslado entre DICOSE" se carga una vez y se guarda como dos movimientos (una salida del DICOSE de origen
-// y una entrada al de destino): el stock total no cambia, solo pasa de un DICOSE al otro.
-export const MOTIVO_TRASLADO = "Traslado entre DICOSE";
-export const MOTIVOS_EXISTENCIAS = ["Nacimiento", "Compra", "Cambio de categoría", "Venta", "Muerte", MOTIVO_TRASLADO, "Otro"];
+export const MOTIVOS_EXISTENCIAS = ["Nacimiento", "Compra", "Cambio de categoría", "Venta", "Muerte", "Otro"];
 
 // Equivalencia en Unidad Ganadera (UG) por categoría — 1 UG = una vaca de
 // ~380-400 kg que gesta y desteta un ternero. Tabla basada en Cocimano et al.
@@ -53,12 +50,6 @@ export const PLAN_EGRESOS = [
     "Reparación de maquinaria", "Reparación de instalaciones", "Mantenimiento de casas", "Service de vehículo",
     "Aceite / Lubricantes", "Alambre / Postes / Tranqueras"] },
   { codigo: "2.8", nombre: "Otros", conceptos: ["Honorarios (veterinario, ingeniero, contador)", "Seguro", "Otro"], otro: "Otro" },
-  // Lo que se paga por comprar hacienda (el contrario de "Venta de hacienda" en los ingresos).
-  // La comisión y el flete van aparte porque se pagan a otra persona (remate, transportista).
-  { codigo: "2.9", nombre: "Compra de hacienda", conceptos: [
-    "Compra de terneros", "Compra de terneras", "Compra de novillos", "Compra de vaquillonas",
-    "Compra de vacas", "Compra de vacas de cría", "Compra de toros", "Compra de hacienda (general)",
-    "Comisión de compra", "Flete de hacienda"], otro: "Compra de hacienda (general)" },
 ];
 
 export const planDe = (tipo) => (tipo === "I" ? PLAN_INGRESOS : PLAN_EGRESOS);

@@ -8,79 +8,16 @@ import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 //      botón "Registrar venta" del propio lote. La compra no se vuelve a escribir.
 // Los nombres de campo (fechaVenta, kgVenta, precioVenta, ...) no cambian, porque el
 // panel Comercialización del Dashboard y los totales de acá dependen de ellos.
-//
-// Existencias se carga solo: al guardar la compra se crea la Entrada (motivo Compra) en el
-// DICOSE de la compra, y al registrar la venta se crea la Salida (motivo Venta) en el DICOSE
-// de donde sale. Esos movimientos quedan atados al lote (loteId + loteTipo): si se corrige o
-// se borra la compra/venta, se corrige o se borra también el movimiento.
-// Solo se CREAN al cargar la compra o la venta por primera vez; los lotes viejos, cuyos
-// movimientos ya se cargaron a mano en Existencias, no se tocan (así no se duplica nada).
 
 const COL = "lotes";
-const COL_EX = "existencias";
 let items = [];
-let exItems = []; // movimientos de Existencias (para encontrar los que creó cada lote)
-let exListo = Promise.resolve();
-let exListoOk = () => {};
 let editingId = null; // lote cuya COMPRA se está corrigiendo
 let ventaId = null;   // lote al que se le está cargando o corrigiendo la VENTA
 let unsub = null;
-let unsubEx = null;
 let unsubDicoses = null;
 let dicosesLista = []; // "Mis DICOSE" (se cargan en Trazabilidad)
 
 const num = (n, dec = 0) => n.toLocaleString("es-AR", { maximumFractionDigits: dec });
-const limDicose = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
-// Si hay un solo DICOSE en "Mis DICOSE", se ofrece solo
-const dicoseUnico = () => (dicosesLista.length === 1 ? limDicose(dicosesLista[0].numero) : "");
-
-/* ------------------------ MOVIMIENTOS EN EXISTENCIAS ------------------------ */
-
-const movDe = (loteId, tipo) => exItems.find((m) => m.loteId === loteId && m.loteTipo === tipo);
-
-// Espera (poco) a que lleguen los movimientos de Existencias, para no pasar por alto uno que ya existe
-const esperarExistencias = () => Promise.race([exListo, new Promise((r) => setTimeout(r, 4000))]);
-
-function datosMov(lote, tipo) {
-  const compra = tipo === "compra";
-  return {
-    fecha: (compra ? lote.fechaCompra : lote.fechaVenta) || "",
-    categoria: lote.categoria || "",
-    movimiento: compra ? "Entrada" : "Salida",
-    motivo: compra ? "Compra" : "Venta",
-    cantidad: lote.cantidad || 0,
-    dicose: limDicose(compra ? lote.dicoseCompra : lote.dicoseVenta),
-    observaciones: "Lote " + (lote.idLote || "") + " · automático",
-    loteId: lote.id,
-    loteTipo: tipo,
-    loteNombre: lote.idLote || "",
-  };
-}
-
-// Crea el movimiento de la compra o de la venta del lote
-async function crearMov(lote, tipo) {
-  await addDocTo(COL_EX, { ...datosMov(lote, tipo), usuario: getUsuarioActual() });
-}
-
-// Pone al día los movimientos que ya existen (compra y/o venta) con los datos actuales del lote
-async function actualizarMovs(lote) {
-  await esperarExistencias();
-  for (const tipo of ["compra", "venta"]) {
-    const m = movDe(lote.id, tipo);
-    if (m) await updateDocIn(COL_EX, m.id, datosMov(lote, tipo));
-  }
-}
-
-async function borrarMovs(loteId, tipos = ["compra", "venta"]) {
-  await esperarExistencias();
-  for (const tipo of tipos) {
-    for (const m of exItems.filter((x) => x.loteId === loteId && x.loteTipo === tipo)) {
-      await deleteDocFrom(COL_EX, m.id);
-    }
-  }
-}
-
-const textoDicose = (d) => (limDicose(d) ? " (DICOSE " + limDicose(d) + ")" : " sin DICOSE");
 
 // Comisión de intermediario (en %). En la compra se SUMA al costo; en la venta se RESTA al ingreso.
 // El flete de la compra es un monto total (en la moneda del lote) que también se SUMA al costo del ganado.
@@ -122,16 +59,7 @@ export function renderLotes(container) {
   );
 
   if (unsubDicoses) unsubDicoses();
-  unsubDicoses = listenSetting("dicoses", (v) => {
-    dicosesLista = Array.isArray(v) ? v : [];
-    renderDatalistDicose();
-    // con un solo DICOSE en la lista, la compra nueva lo trae completo
-    const inp = document.getElementById("lote-dicose-compra");
-    if (inp && !inp.value && !editingId && dicoseUnico()) inp.value = dicoseUnico();
-  });
-  if (unsubEx) unsubEx();
-  exListo = new Promise((r) => { exListoOk = r; });
-  unsubEx = listenTo(COL_EX, (data) => { exItems = data; exListoOk(); });
+  unsubDicoses = listenSetting("dicoses", (v) => { dicosesLista = Array.isArray(v) ? v : []; renderDatalistDicose(); });
   if (unsub) unsub();
   unsub = listenTo(COL, (data) => {
     items = data.sort((a, b) => (b.fechaCompra || "").localeCompare(a.fechaCompra || ""));
@@ -144,7 +72,6 @@ export function renderLotes(container) {
 
 export function unmountLotes() {
   if (unsub) unsub();
-  if (unsubEx) unsubEx();
   if (unsubDicoses) unsubDicoses();
 }
 
@@ -211,44 +138,33 @@ function buildForm() {
       precioCompra: parseFloat(document.getElementById("lote-precio-compra").value) || 0,
       comisionCompra: pct(document.getElementById("lote-com-compra").value),
       fleteCompra: Math.max(0, parseFloat(document.getElementById("lote-flete-compra").value) || 0),
-      dicoseCompra: limDicose(document.getElementById("lote-dicose-compra").value),
+      dicoseCompra: document.getElementById("lote-dicose-compra").value.trim().replace(/\s+/g, " "),
     };
     if (!data.idLote || !data.fechaCompra || data.cantidad <= 0 || data.kgCompra <= 0 || data.precioCompra <= 0) {
       toast("Completá ID, fecha, cantidad, kg y precio de la compra", true);
       return;
     }
-    let loteGuardado = false;
     try {
       if (editingId) {
         // solo se tocan los datos de compra: la venta (si ya existe) queda como está
-        const it = items.find((x) => x.id === editingId);
         await updateDocIn(COL, editingId, data);
-        loteGuardado = true;
-        // si el lote tiene movimientos en Existencias, se corrigen con los datos nuevos
-        if (it) await actualizarMovs({ ...it, ...data });
         toast("Compra actualizada");
         cancelEditCompra();
       } else {
-        const nuevo = {
+        await addDocTo(COL, {
           ...data,
           fechaVenta: "",
           kgVenta: 0,
           precioVenta: 0,
           comisionVenta: 0,
           usuario: getUsuarioActual(),
-        };
-        const id = await addDocTo(COL, nuevo);
-        loteGuardado = true;
-        await crearMov({ ...nuevo, id }, "compra");
-        toast("Compra guardada y cargada en Existencias" + textoDicose(data.dicoseCompra) + ". Cuando vendas el lote, registrá la venta desde la lista.");
+        });
+        toast("Compra guardada. Cuando vendas el lote, registrá la venta desde la lista.");
         form.reset();
         document.getElementById("lote-fecha-compra").value = todayISO();
-        if (dicoseUnico()) document.getElementById("lote-dicose-compra").value = dicoseUnico();
       }
     } catch (err) {
-      toast(loteGuardado
-        ? "El lote se guardó, pero no se pudo actualizar Existencias: " + err.message + ". Revisá los movimientos en Existencias."
-        : "No se pudo guardar: " + err.message, true);
+      toast("No se pudo guardar: " + err.message, true);
     }
   });
   return form;
@@ -260,7 +176,6 @@ function cancelEditCompra() {
   if (form) {
     form.reset();
     document.getElementById("lote-fecha-compra").value = todayISO();
-    if (dicoseUnico()) document.getElementById("lote-dicose-compra").value = dicoseUnico();
     document.getElementById("lote-submit-btn").textContent = "Guardar compra";
     document.getElementById("lote-cancel-btn").style.display = "none";
   }
@@ -298,10 +213,6 @@ function buildVentaPanel() {
   fPrecio.querySelector("input").step = "0.01";
   const fComVenta = fieldInput("Comisión venta (%)", "number", "lote-v-com", "");
   Object.assign(fComVenta.querySelector("input"), { step: "0.01", min: "0", max: "100", placeholder: "0" });
-  const fDicoseV = fieldInput("DICOSE de donde sale", "text", "lote-v-dicose", "");
-  Object.assign(fDicoseV.querySelector("input"), { placeholder: "Nº de DICOSE", autocomplete: "off" });
-  fDicoseV.querySelector("input").setAttribute("list", "lote-dl-dicose");
-  fDicoseV.title = "DICOSE del que sale la hacienda vendida. Con eso se descuenta de ese DICOSE en Existencias.";
 
   const quitarBtn = el("button", { class: "btn btn-danger-ghost", type: "button", id: "lote-v-quitar", style: "display:none" }, "Quitar venta");
   quitarBtn.addEventListener("click", quitarVenta);
@@ -315,7 +226,7 @@ function buildVentaPanel() {
       quitarBtn,
     ]),
   ]);
-  [fFecha, fDicoseV, fKg, fPrecio, fComVenta, btnRow].forEach((f) => form.appendChild(f));
+  [fFecha, fKg, fPrecio, fComVenta, btnRow].forEach((f) => form.appendChild(f));
   ["lote-v-fecha", "lote-v-kg", "lote-v-precio", "lote-v-com"].forEach((id) => {
     form.querySelector("#" + id).addEventListener("input", updateVentaPreview);
   });
@@ -342,30 +253,12 @@ function buildVentaPanel() {
       toast("La fecha de venta no puede ser anterior a la de compra (" + fmtDate(it.fechaCompra) + ")", true);
       return;
     }
-    const dicoseVenta = limDicose(document.getElementById("lote-v-dicose").value);
-    const yaVendido = !!it.fechaVenta && it.kgVenta > 0;
-    let loteGuardado = false;
     try {
-      const venta = { fechaVenta, kgVenta, precioVenta, comisionVenta, dicoseVenta };
-      await updateDocIn(COL, it.id, { ...venta, usuarioVenta: getUsuarioActual() });
-      loteGuardado = true;
-      const lote = { ...it, ...venta };
-      await esperarExistencias();
-      let aviso = "";
-      if (movDe(it.id, "venta")) {
-        await actualizarMovs(lote);
-      } else if (!yaVendido) {
-        // venta nueva: se descuenta de Existencias. (Una venta vieja, cargada antes de que esto
-        // fuera automático, no crea nada: su movimiento ya se cargó a mano.)
-        await crearMov(lote, "venta");
-        aviso = " y descontada de Existencias" + textoDicose(dicoseVenta);
-      }
-      toast("Venta registrada en el lote " + (it.idLote || "") + aviso);
+      await updateDocIn(COL, it.id, { fechaVenta, kgVenta, precioVenta, comisionVenta, usuarioVenta: getUsuarioActual() });
+      toast("Venta registrada en el lote " + (it.idLote || ""));
       closeVenta();
     } catch (err) {
-      toast(loteGuardado
-        ? "La venta se guardó, pero no se pudo actualizar Existencias: " + err.message + ". Revisá los movimientos en Existencias."
-        : "No se pudo guardar: " + err.message, true);
+      toast("No se pudo guardar: " + err.message, true);
     }
   });
   return panel;
@@ -386,7 +279,6 @@ function openVenta(it) {
     ` (costo ${mon} ${num(costoDe(it))}` + (it.cantidad > 0 ? `, ${mon} ${num(costoDe(it) / it.cantidad, 1)} por cabeza` : "") +
     `). La venta se carga en ${mon}, la moneda del lote.`;
   document.getElementById("lote-v-fecha").value = it.fechaVenta || todayISO();
-  document.getElementById("lote-v-dicose").value = it.dicoseVenta || it.dicoseCompra || dicoseUnico();
   document.getElementById("lote-v-kg").value = yaVendido ? it.kgVenta : "";
   document.getElementById("lote-v-precio").value = yaVendido ? it.precioVenta : "";
   document.getElementById("lote-v-com").value = yaVendido && it.comisionVenta ? it.comisionVenta : "";
@@ -406,20 +298,10 @@ function closeVenta() {
 async function quitarVenta() {
   const it = items.find((i) => i.id === ventaId);
   if (!it) return;
-  await esperarExistencias();
-  const conMov = !!movDe(it.id, "venta");
-  if (!confirmar("¿Quitar la venta de este lote? Vuelve a quedar \"En campo\" y la compra no se toca." +
-    (conMov ? " También se saca la salida que esta venta cargó en Existencias." : ""))) return;
+  if (!confirmar("¿Quitar la venta de este lote? Vuelve a quedar \"En campo\" y la compra no se toca.")) return;
   try {
-    await updateDocIn(COL, it.id, { fechaVenta: "", kgVenta: 0, precioVenta: 0, comisionVenta: 0, usuarioVenta: "", dicoseVenta: "" });
-    try {
-      await borrarMovs(it.id, ["venta"]);
-    } catch (err) {
-      toast("La venta se quitó, pero no se pudo sacar la salida de Existencias: " + err.message + ". Borrala a mano en Existencias.", true);
-      closeVenta();
-      return;
-    }
-    toast("Venta quitada: el lote vuelve a estar en campo" + (conMov ? " y se sacó de Existencias" : ""));
+    await updateDocIn(COL, it.id, { fechaVenta: "", kgVenta: 0, precioVenta: 0, comisionVenta: 0, usuarioVenta: "" });
+    toast("Venta quitada: el lote vuelve a estar en campo");
     closeVenta();
   } catch (err) {
     toast("No se pudo quitar: " + err.message, true);
@@ -605,21 +487,12 @@ function rowActions(it, vendido) {
   editBtn.addEventListener("click", () => startEditCompra(it));
   const delBtn = el("button", { class: "btn btn-danger-ghost btn-sm", type: "button", "data-accion": "borrar" }, "Borrar");
   delBtn.addEventListener("click", async () => {
-    await esperarExistencias();
-    const conMov = exItems.some((m) => m.loteId === it.id);
-    if (!confirmar("¿Borrar este lote completo (compra y venta)?" +
-      (conMov ? " También se borran sus movimientos de Existencias." : ""))) return;
+    if (!confirmar("¿Borrar este lote completo (compra y venta)?")) return;
     try {
       await deleteDocFrom(COL, it.id);
+      toast("Lote borrado");
     } catch (err) {
       toast("No se pudo borrar: " + err.message, true);
-      return;
-    }
-    try {
-      await borrarMovs(it.id);
-      toast("Lote borrado" + (conMov ? " y sacado de Existencias" : ""));
-    } catch (err) {
-      toast("El lote se borró, pero no se pudieron borrar sus movimientos de Existencias: " + err.message + ". Borralos a mano en Existencias.", true);
     }
   });
   wrap.appendChild(ventaBtn);

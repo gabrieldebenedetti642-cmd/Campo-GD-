@@ -89,7 +89,6 @@ const nombreDicose = (n) => { const d = dicoses.find((x) => x.numero === n); ret
 function listaDicoses() {
   const set = new Set(dicoses.map((d) => limpio(d.numero)).filter(Boolean));
   animales.forEach((a) => { if (dicoseDe(a)) set.add(dicoseDe(a)); });
-  existencias.forEach((i) => { if (limpio(i.dicose)) set.add(limpio(i.dicose)); });
   return [...set].sort((x, y) => x.localeCompare(y, "es", { numeric: true }));
 }
 
@@ -159,7 +158,7 @@ export function renderTrazabilidad(container) {
   container.appendChild(buildCargaPanel());
   container.appendChild(el("div", { class: "panel" }, [
     el("h2", {}, "Hacienda por DICOSE"),
-    el("p", { class: "tz-nota" }, "Cuántos animales hay hoy en cada DICOSE, por categoría. Tocá un DICOSE para ver sus animales. Si cargás el DICOSE en los movimientos de Existencias, también se compara acá."),
+    el("p", { class: "tz-nota" }, "Cuántos animales hay hoy en cada DICOSE, por categoría. Tocá un DICOSE para ver sus animales."),
     el("div", { class: "table-wrap", id: "tz-dicose-wrap" }),
     buildDicoseForm(),
   ]));
@@ -229,21 +228,6 @@ function stockExistencias() {
   return existencias.reduce((s, i) => s + (i.movimiento === "Entrada" ? 1 : i.movimiento === "Salida" ? -1 : 0) * (i.cantidad || 0), 0);
 }
 
-// Stock de un DICOSE según los movimientos de Existencias ("" = movimientos sin DICOSE)
-function stockExistenciasDe(dicose) {
-  return existencias.filter((i) => limpio(i.dicose) === dicose)
-    .reduce((s, i) => s + (i.movimiento === "Entrada" ? 1 : i.movimiento === "Salida" ? -1 : 0) * (i.cantidad || 0), 0);
-}
-
-// Solo se compara por DICOSE cuando Existencias ya trae el DICOSE en sus movimientos
-const existenciasConDicose = () => existencias.some((i) => limpio(i.dicose));
-
-// Diferencia entre lo que dice Existencias y las caravanas cargadas
-const textoDif = (stock, identificados) => {
-  const dif = stock - identificados;
-  return dif === 0 ? "ok" : dif > 0 ? `faltan identificar ${dif}` : `sobran ${-dif}`;
-};
-
 function renderStats() {
   const enCampo = animales.filter((a) => estadoDe(a) === "En campo");
   const vendidos = animales.filter((a) => estadoDe(a) === "Vendido").length;
@@ -287,8 +271,7 @@ function renderDicoses() {
   const wrap = document.getElementById("tz-dicose-wrap");
   const enCampo = animales.filter((a) => estadoDe(a) === "En campo");
   const filas = listaDicoses();
-  const cmp = existenciasConDicose();
-  const hayHuerfanos = enCampo.some((a) => !dicoseDe(a)) || (cmp && stockExistenciasDe("") !== 0);
+  const hayHuerfanos = enCampo.some((a) => !dicoseDe(a));
   if (filas.length === 0 && !hayHuerfanos) {
     wrap.innerHTML = "";
     wrap.appendChild(el("div", { class: "empty-state" }, [el("p", {}, "Todavía no hay animales ni DICOSE cargados. Agregá tus DICOSE abajo o cargá animales con su DICOSE.")]));
@@ -301,9 +284,7 @@ function renderDicoses() {
   const head = [el("th", {}, "DICOSE"), el("th", {}, "Nombre")];
   cats.forEach((c) => head.push(el("th", { class: "num" }, c)));
   if (otrasCats) head.push(el("th", { class: "num" }, "Otras"));
-  head.push(el("th", { class: "num" }, "Total"));
-  if (cmp) head.push(el("th", { class: "num", title: "Cabezas que dicen los movimientos de Existencias" }, "Existencias"), el("th", {}, "Diferencia"));
-  head.push(el("th", {}, ""));
+  head.push(el("th", { class: "num" }, "Total"), el("th", {}, ""));
   table.appendChild(el("thead", {}, el("tr", {}, head)));
   const tbody = el("tbody");
   const fila = (d, etiqueta, nombre, filtroVal, removible) => {
@@ -313,12 +294,6 @@ function renderDicoses() {
     cats.forEach((c) => tr.appendChild(el("td", { class: "num" }, String(cuenta(d, c) || "·"))));
     if (otrasCats) tr.appendChild(el("td", { class: "num" }, String(cuenta(d, "__otra") || "·")));
     tr.appendChild(el("td", { class: "num" }, String(cuenta(d, null))));
-    if (cmp) {
-      const ex = stockExistenciasDe(d);
-      const txt = textoDif(ex, cuenta(d, null));
-      tr.appendChild(el("td", { class: "num" }, String(ex)));
-      tr.appendChild(el("td", { class: txt === "ok" ? "" : "tz-aviso" }, txt));
-    }
     const tdAcc = el("td", {});
     if (removible) {
       const b = el("button", { class: "btn btn-danger-ghost btn-sm", type: "button", title: "Sacar de la lista (los animales no se tocan)" }, "Sacar");
@@ -334,13 +309,7 @@ function renderDicoses() {
   const tot = el("tr", { class: "tz-total" }, [el("td", {}, "TOTAL"), el("td", {})]);
   cats.forEach((c) => tot.appendChild(el("td", { class: "num" }, String(enCampo.filter((a) => a.categoria === c).length))));
   if (otrasCats) tot.appendChild(el("td", { class: "num" }, String(enCampo.filter((a) => !CATEGORIAS_HACIENDA.includes(a.categoria)).length)));
-  tot.appendChild(el("td", { class: "num" }, String(enCampo.length)));
-  if (cmp) {
-    const txt = textoDif(stockExistencias(), enCampo.length);
-    tot.appendChild(el("td", { class: "num" }, String(stockExistencias())));
-    tot.appendChild(el("td", { class: txt === "ok" ? "" : "tz-aviso" }, txt));
-  }
-  tot.appendChild(el("td", {}));
+  tot.appendChild(el("td", { class: "num" }, String(enCampo.length)), el("td", {}));
   tbody.appendChild(tot);
   table.appendChild(tbody);
   wrap.innerHTML = "";
