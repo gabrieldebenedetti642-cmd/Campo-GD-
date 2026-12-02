@@ -1,5 +1,5 @@
 import { listenTo, listenSetting, setSetting } from "./db.js";
-import { fmtMoney, el, monthLabel, years, daysBetween, CATEGORIAS_EGRESO, CATEGORIAS_HACIENDA, UG_POR_CATEGORIA, toast } from "./utils.js";
+import { fmtMoney, el, monthLabel, years, daysBetween, normCaravana, CATEGORIAS_EGRESO, CATEGORIAS_HACIENDA, UG_POR_CATEGORIA, toast } from "./utils.js";
 
 let ingresos = [];
 let egresos = [];
@@ -203,7 +203,8 @@ function calcularGdpPromedio(lista) {
   const byCaravana = {};
   lista.forEach((it) => {
     if (!it.caravana) return;
-    (byCaravana[it.caravana] = byCaravana[it.caravana] || []).push(it);
+    const k = normCaravana(it.caravana);
+    (byCaravana[k] = byCaravana[k] || []).push(it);
   });
   const gdps = [];
   Object.values(byCaravana).forEach((arr) => {
