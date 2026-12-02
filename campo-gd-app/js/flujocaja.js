@@ -327,7 +327,7 @@ function agregar() {
     const mes = anioMes(it.fecha);
     if (mes < 0 || mes > 11) return;
     sumar(buscar("I", ubicarEnPlan("I", it)), mes, it.moneda, Number(it.monto) || 0, {
-      fecha: it.fecha, numero: it.factura || "", parte: it.cliente || "", detalle: it.concepto || "",
+      fecha: it.fecha, numero: it.factura || "", parte: it.cliente || "", detalle: it.concepto || "", obs: it.observaciones || "",
     });
   });
   egresos.forEach((it) => {
@@ -335,7 +335,7 @@ function agregar() {
     const mes = anioMes(cuando);
     if (mes < 0 || mes > 11) return;
     sumar(buscar("E", ubicarEnPlan("E", it)), mes, it.moneda, Number(it.monto) || 0, {
-      fecha: it.fecha, venc: it.vencimiento || "", numero: it.comprobante || "", parte: it.proveedor || "", detalle: it.concepto || "",
+      fecha: it.fecha, venc: it.vencimiento || "", numero: it.comprobante || "", parte: it.proveedor || "", detalle: it.concepto || "", obs: it.observaciones || "",
     });
   });
   datosAnio.supuestos.forEach((s) => {
@@ -445,6 +445,7 @@ function compute() {
       ? ["Supuesto"]
       : [fmtDate(it.fecha), it.numero ? "N° " + it.numero : "", it.parte].filter(Boolean);
     if (!it.sup && it.detalle && it.detalle !== nombreConcepto) partes.push(it.detalle); // concepto escrito a mano
+    if (!it.sup && it.obs) partes.push(it.obs); // el "Detalle / observaciones" de la factura
     if (!it.sup && it.venc && it.venc !== it.fecha) partes.push("vence " + fmtDate(it.venc));
     const celdasMes = Array.from({ length: 12 }, (_, i) => (i === it.mes ? v : 0));
     const orig = it.moneda === "USD" ? "" : (modo === "TOTAL" ? " (" + fmtMoney(it.monto, "$") + ")" : "");
