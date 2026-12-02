@@ -81,6 +81,10 @@ export function ubicarEnPlan(tipo, rec) {
   return { rubro, codigo: rubro.codigo + ".99", concepto: "Otros conceptos" };
 }
 
+// La caravana se compara sin espacios y en mayúsculas: "858 000065669083" = "858000065669083".
+// Así la misma caravana se reconoce igual la hayas escrito a mano o la haya bajado el lector.
+export const normCaravana = (s) => String(s ?? "").trim().toUpperCase().replace(/\s+/g, "");
+
 export function fmtMoney(n, moneda) {
   const num = Number(n) || 0;
   const abs = Math.abs(num).toLocaleString("es-AR", { maximumFractionDigits: 0 });
