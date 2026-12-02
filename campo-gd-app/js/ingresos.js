@@ -67,13 +67,16 @@ function buildForm() {
   const fMoneda = fieldSelect("Moneda", "ing-moneda", ["$", "USD"]);
   const fMonto = fieldInput("Monto", "number", "ing-monto", "");
   fMonto.querySelector("input").step = "0.01";
+  const fObs = fieldInput("Detalle / observaciones", "text", "ing-observaciones", "");
+  fObs.classList.add("tz-campo-ancho");
+  Object.assign(fObs.querySelector("input"), { maxLength: 300, placeholder: "Qué es esta factura (se ve en la lista)", autocomplete: "off" });
 
   const btnRow = el("div", { class: "field" }, [
     el("label", {}, "\u00A0"),
     el("button", { class: "btn btn-primary", type: "submit", id: "ing-submit-btn" }, "Guardar"),
   ]);
 
-  [fFecha, fFactura, fCategoria, fConcepto, fCliente, fMoneda, fMonto, btnRow].forEach((f) => form.appendChild(f));
+  [fFecha, fFactura, fCategoria, fConcepto, fCliente, fMoneda, fMonto, fObs, btnRow].forEach((f) => form.appendChild(f));
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -85,6 +88,7 @@ function buildForm() {
       cliente: document.getElementById("ing-cliente").value.trim(),
       moneda: document.getElementById("ing-moneda").value,
       monto: parseFloat(document.getElementById("ing-monto").value) || 0,
+      observaciones: document.getElementById("ing-observaciones").value.trim().replace(/\s+/g, " "),
       usuario: getUsuarioActual(),
     };
     if (!data.fecha || !data.monto) {
@@ -146,7 +150,7 @@ function renderTable() {
   }
   const table = el("table", { class: "data-table" });
   const thead = el("thead", {}, el("tr", {}, [
-    el("th", {}, "Fecha"), el("th", {}, "N° Factura"), el("th", {}, "Categoría"), el("th", {}, "Concepto"),
+    el("th", {}, "Fecha"), el("th", {}, "N° Factura"), el("th", {}, "Categoría"), el("th", {}, "Concepto"), el("th", {}, "Detalle"),
     el("th", {}, "Cliente"), el("th", {}, "Moneda"), el("th", {}, "Monto"), el("th", {}, "Usuario"), el("th", {}, ""),
   ]));
   const tbody = el("tbody");
@@ -156,6 +160,7 @@ function renderTable() {
       el("td", {}, it.factura || ""),
       el("td", {}, it.categoria || ubicarEnPlan("I", it).rubro.nombre),
       el("td", {}, it.concepto || ""),
+      el("td", { style: "white-space:normal; min-width:180px; max-width:320px" }, it.observaciones || ""),
       el("td", {}, it.cliente || ""),
       el("td", {}, el("span", { class: "badge " + (it.moneda === "USD" ? "usd" : "ars") }, it.moneda || "$")),
       el("td", { class: "num" }, fmtMoney(it.monto, it.moneda)),
@@ -197,6 +202,7 @@ function startEdit(it) {
   document.getElementById("ing-cliente").value = it.cliente || "";
   document.getElementById("ing-moneda").value = it.moneda || "$";
   document.getElementById("ing-monto").value = it.monto || "";
+  document.getElementById("ing-observaciones").value = it.observaciones || "";
   document.getElementById("ing-submit-btn").textContent = "Guardar cambios";
   document.getElementById("ing-fecha").scrollIntoView({ behavior: "smooth", block: "center" });
 }
