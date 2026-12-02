@@ -1,5 +1,5 @@
 import { addDocTo, updateDocIn, deleteDocFrom, listenTo } from "./db.js";
-import { fmtDate, todayISO, el, toast, confirmar, daysBetween } from "./utils.js";
+import { fmtDate, todayISO, el, toast, confirmar, daysBetween, normCaravana } from "./utils.js";
 import { buildImportPanel } from "./importar.js";
 import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 
@@ -19,19 +19,21 @@ export function renderPesadas(container) {
       el("h2", {}, "Importar varias desde Excel"),
       buildImportPanel({
         columnDefs: [
-          { key: "fecha", label: "Fecha", type: "date", candidates: ["fecha"], required: true },
-          { key: "caravana", label: "Caravana", type: "text", candidates: ["caravana"], required: false },
-          { key: "peso", label: "Peso (kg)", type: "number", candidates: ["peso", "kg"], required: true },
+          // acepta el archivo del lector tal cual: EID (caravana electrónica), Date, Weight
+          { key: "fecha", label: "Fecha", type: "date", candidates: ["fecha", "=date"], required: true },
+          { key: "caravana", label: "Caravana", type: "text", candidates: ["=eid", "electr", "caravana", "carav", "=id", "=vid", "visual"], required: false },
+          { key: "peso", label: "Peso (kg)", type: "number", candidates: ["peso", "kg", "weight"], required: true },
         ],
         previewColumns: [
           { key: "fecha", label: "Fecha" },
           { key: "caravana", label: "Caravana" },
           { key: "peso", label: "Peso (kg)" },
         ],
-        ejemploTexto: "El archivo debe tener columnas Fecha, Caravana y Peso (en cualquier orden; los nombres pueden variar un poco, por ejemplo \"Peso (kg)\").",
+        ejemploTexto: "El archivo debe tener columnas Fecha, Caravana y Peso, en cualquier orden. Sirve también el que baja el lector tal cual (EID, Date, Weight). Si el archivo no trae peso, no se puede cargar acá.",
         onConfirm: async (filas) => {
           for (const f of filas) {
-            await addDocTo(COL, { fecha: f.fecha, caravana: f.caravana, peso: f.peso, usuario: getUsuarioActual() });
+            // la caravana se guarda sin espacios ("858 000065669083" -> "858000065669083"), igual que en Trazabilidad
+            await addDocTo(COL, { fecha: f.fecha, caravana: normCaravana(f.caravana), peso: f.peso, usuario: getUsuarioActual() });
           }
         },
       })
@@ -118,7 +120,8 @@ function withGDP(list) {
   const byCaravana = {};
   list.forEach((it) => {
     if (!it.caravana) return;
-    (byCaravana[it.caravana] = byCaravana[it.caravana] || []).push(it);
+    const k = normCaravana(it.caravana); // "858 000065669083" y "858000065669083" son la misma
+    (byCaravana[k] = byCaravana[k] || []).push(it);
   });
   Object.values(byCaravana).forEach((arr) => {
     arr.sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
