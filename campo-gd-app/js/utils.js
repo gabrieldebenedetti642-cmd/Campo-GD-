@@ -53,6 +53,12 @@ export const PLAN_EGRESOS = [
     "Reparación de maquinaria", "Reparación de instalaciones", "Mantenimiento de casas", "Service de vehículo",
     "Aceite / Lubricantes", "Alambre / Postes / Tranqueras"] },
   { codigo: "2.8", nombre: "Otros", conceptos: ["Honorarios (veterinario, ingeniero, contador)", "Seguro", "Otro"], otro: "Otro" },
+  // Lo que se paga por comprar hacienda (el contrario de "Venta de hacienda" en los ingresos).
+  // La comisión y el flete van aparte porque se pagan a otra persona (remate, transportista).
+  { codigo: "2.9", nombre: "Compra de hacienda", conceptos: [
+    "Compra de terneros", "Compra de terneras", "Compra de novillos", "Compra de vaquillonas",
+    "Compra de vacas", "Compra de vacas de cría", "Compra de toros", "Compra de hacienda (general)",
+    "Comisión de compra", "Flete de hacienda"], otro: "Compra de hacienda (general)" },
 ];
 
 export const planDe = (tipo) => (tipo === "I" ? PLAN_INGRESOS : PLAN_EGRESOS);
