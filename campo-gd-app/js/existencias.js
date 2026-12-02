@@ -1,5 +1,5 @@
-import { addDocTo, updateDocIn, deleteDocFrom, listenTo } from "./db.js";
-import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, MOTIVOS_EXISTENCIAS } from "./utils.js";
+import { addDocTo, updateDocIn, deleteDocFrom, listenTo, listenSetting } from "./db.js";
+import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, MOTIVOS_EXISTENCIAS, MOTIVO_TRASLADO } from "./utils.js";
 import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 
 const COL = "existencias";
@@ -12,6 +12,14 @@ let editingPotreroId = null;
 let unsub = null;
 let unsubPotreros = null;
 let unsubPesadas = null;
+let unsubDicoses = null;
+let dicosesLista = []; // "Mis DICOSE" (se arman en Trazabilidad)
+
+// DICOSE sin espacios de más ("  123   456 " -> "123 456")
+const lim = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
+const signo = (i) => (i.movimiento === "Entrada" ? 1 : i.movimiento === "Salida" ? -1 : 0) * (i.cantidad || 0);
+// La otra mitad de un traslado (la salida de una entrada o al revés)
+const parDe = (it) => (it.trasladoId ? items.find((x) => x.trasladoId === it.trasladoId && x.id !== it.id) || null : null);
 
 export function renderExistencias(container) {
   container.innerHTML = "";
@@ -23,6 +31,15 @@ export function renderExistencias(container) {
     el("div", { class: "panel" }, [
       el("h2", {}, "Stock actual por categoría"),
       el("div", { class: "table-wrap", id: "existencias-stock" }),
+    ])
+  );
+
+  container.appendChild(
+    el("div", { class: "panel" }, [
+      el("h2", {}, "Stock por DICOSE"),
+      el("p", { class: "sub", style: "margin:0 0 10px" },
+        "Cabezas en cada DICOSE según los movimientos cargados. Para compararlo con las caravanas, mirá \"Hacienda por DICOSE\" en Trazabilidad."),
+      el("div", { class: "table-wrap", id: "existencias-dicose" }),
     ])
   );
 
@@ -51,9 +68,20 @@ export function renderExistencias(container) {
   if (unsub) unsub();
   if (unsubPotreros) unsubPotreros();
   if (unsubPesadas) unsubPesadas();
+  if (unsubDicoses) unsubDicoses();
 
+  unsubDicoses = listenSetting("dicoses", (v) => {
+    dicosesLista = Array.isArray(v) ? v : [];
+    renderDatalistDicose();
+    renderStockDicose();
+    // con un solo DICOSE en la lista se completa solo al cargar un movimiento nuevo
+    const inp = document.getElementById("ex-dicose");
+    if (inp && !inp.value && !editingId && dicosesLista.length === 1) inp.value = lim(dicosesLista[0].numero);
+  });
   unsub = listenTo(COL, (data) => {
     items = data.sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
+    renderDatalistDicose();
+    renderStockDicose();
     renderStock();
     renderTable();
     renderCargaAnimal();
@@ -73,6 +101,42 @@ export function unmountExistencias() {
   if (unsub) unsub();
   if (unsubPotreros) unsubPotreros();
   if (unsubPesadas) unsubPesadas();
+  if (unsubDicoses) unsubDicoses();
+}
+
+// Sugerencias de DICOSE: los de "Mis DICOSE" más los que ya se usaron en algún movimiento
+function renderDatalistDicose() {
+  const dl = document.getElementById("ex-dl-dicose");
+  if (!dl) return;
+  const nombres = new Map();
+  dicosesLista.forEach((d) => { if (d && lim(d.numero)) nombres.set(lim(d.numero), d.nombre || ""); });
+  items.forEach((i) => { if (lim(i.dicose) && !nombres.has(lim(i.dicose))) nombres.set(lim(i.dicose), ""); });
+  dl.innerHTML = "";
+  [...nombres.keys()].sort((a, b) => a.localeCompare(b, "es", { numeric: true })).forEach((n) => {
+    const o = el("option", { value: n });
+    if (nombres.get(n)) o.setAttribute("label", nombres.get(n));
+    dl.appendChild(o);
+  });
+}
+
+// En un traslado no se elige Entrada/Salida: se pide DICOSE de origen y de destino
+function actualizarModoTraslado() {
+  const tras = document.getElementById("ex-motivo").value === MOTIVO_TRASLADO;
+  document.getElementById("ex-movimiento").closest(".field").style.display = tras ? "none" : "";
+  document.getElementById("ex-dicose-destino").closest(".field").style.display = tras ? "" : "none";
+  const lbl = document.querySelector('label[for="ex-dicose"]');
+  if (lbl) lbl.textContent = tras ? "DICOSE de origen" : "DICOSE";
+}
+
+function limpiarForm(form) {
+  form.reset();
+  document.getElementById("ex-fecha").value = todayISO();
+  actualizarModoTraslado();
+  if (dicosesLista.length === 1) document.getElementById("ex-dicose").value = lim(dicosesLista[0].numero);
+}
+
+function nuevoTrasladoId() {
+  return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
 function buildForm() {
@@ -81,41 +145,79 @@ function buildForm() {
   const fCategoria = fieldSelect("Categoría", "ex-categoria", CATEGORIAS_HACIENDA);
   const fMovimiento = fieldSelect("Movimiento", "ex-movimiento", ["Entrada", "Salida"]);
   const fMotivo = fieldSelect("Motivo", "ex-motivo", MOTIVOS_EXISTENCIAS);
+  const fDicose = fieldInput("DICOSE", "text", "ex-dicose", "");
+  const fDestino = fieldInput("DICOSE de destino", "text", "ex-dicose-destino", "");
+  [fDicose, fDestino].forEach((f) => {
+    const inp = f.querySelector("input");
+    inp.setAttribute("list", "ex-dl-dicose");
+    inp.setAttribute("autocomplete", "off");
+    inp.placeholder = "Nº de DICOSE";
+  });
+  fDicose.appendChild(el("datalist", { id: "ex-dl-dicose" }));
+  fDestino.style.display = "none";
   const fCantidad = fieldInput("Cantidad", "number", "ex-cantidad", "");
   const fObs = fieldInput("Observaciones", "text", "ex-obs", "");
   const btnRow = el("div", { class: "field" }, [
     el("label", {}, "\u00A0"),
     el("button", { class: "btn btn-primary", type: "submit", id: "ex-submit-btn" }, "Guardar"),
   ]);
-  [fFecha, fCategoria, fMovimiento, fMotivo, fCantidad, fObs, btnRow].forEach((f) => form.appendChild(f));
+  [fFecha, fCategoria, fMovimiento, fMotivo, fDicose, fDestino, fCantidad, fObs, btnRow].forEach((f) => form.appendChild(f));
+  fMotivo.querySelector("select").addEventListener("change", actualizarModoTraslado);
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const data = {
+    const motivo = document.getElementById("ex-motivo").value;
+    const base = {
       fecha: document.getElementById("ex-fecha").value,
       categoria: document.getElementById("ex-categoria").value,
-      movimiento: document.getElementById("ex-movimiento").value,
-      motivo: document.getElementById("ex-motivo").value,
+      motivo,
       cantidad: parseInt(document.getElementById("ex-cantidad").value, 10) || 0,
       observaciones: document.getElementById("ex-obs").value.trim(),
       usuario: getUsuarioActual(),
     };
-    if (!data.fecha || !data.cantidad) {
+    const dicose = lim(document.getElementById("ex-dicose").value);
+    if (!base.fecha || !base.cantidad) {
       toast("Completá al menos fecha y cantidad", true);
       return;
     }
+    const cur = editingId ? items.find((x) => x.id === editingId) : null;
     try {
-      if (editingId) {
-        await updateDocIn(COL, editingId, data);
-        toast("Movimiento actualizado");
-        editingId = null;
-        document.getElementById("ex-submit-btn").textContent = "Guardar";
+      if (motivo === MOTIVO_TRASLADO) {
+        // un traslado se guarda como dos movimientos: salida del origen y entrada al destino
+        const destino = lim(document.getElementById("ex-dicose-destino").value);
+        if (!dicose || !destino) { toast("En un traslado completá el DICOSE de origen y el de destino", true); return; }
+        if (dicose === destino) { toast("El origen y el destino son el mismo DICOSE", true); return; }
+        const tid = (cur && cur.trasladoId) || nuevoTrasladoId();
+        const mitades = {
+          Salida: { ...base, movimiento: "Salida", dicose, trasladoId: tid },
+          Entrada: { ...base, movimiento: "Entrada", dicose: destino, trasladoId: tid },
+        };
+        const docs = { Salida: null, Entrada: null };
+        if (cur) docs[cur.movimiento === "Salida" ? "Salida" : "Entrada"] = cur;
+        const par = cur ? parDe(cur) : null;
+        if (par) docs[par.movimiento === "Salida" ? "Salida" : "Entrada"] = par;
+        for (const k of ["Salida", "Entrada"]) {
+          if (docs[k]) await updateDocIn(COL, docs[k].id, mitades[k]);
+          else await addDocTo(COL, mitades[k]);
+        }
+        toast(editingId ? "Traslado actualizado" : "Traslado guardado");
       } else {
-        await addDocTo(COL, data);
-        toast("Movimiento guardado");
+        if (cur && cur.trasladoId) {
+          toast("Este movimiento es parte de un traslado. Para cambiarlo, borrá el traslado y cargá el movimiento de nuevo.", true);
+          return;
+        }
+        const data = { ...base, movimiento: document.getElementById("ex-movimiento").value, dicose };
+        if (editingId) {
+          await updateDocIn(COL, editingId, data);
+          toast("Movimiento actualizado");
+        } else {
+          await addDocTo(COL, data);
+          toast("Movimiento guardado");
+        }
       }
-      form.reset();
-      document.getElementById("ex-fecha").value = todayISO();
+      editingId = null;
+      document.getElementById("ex-submit-btn").textContent = "Guardar";
+      limpiarForm(form);
     } catch (err) {
       toast("No se pudo guardar: " + err.message, true);
     }
@@ -297,6 +399,65 @@ function renderStock() {
   wrap.appendChild(table);
 }
 
+// Qué se muestra en la columna DICOSE de un movimiento
+function dicoseTexto(it) {
+  const d = lim(it.dicose);
+  if (!d) return "-";
+  if (it.motivo === MOTIVO_TRASLADO) return (it.movimiento === "Salida" ? "desde " : "hacia ") + d;
+  return d;
+}
+
+// Stock de cada DICOSE por categoría: entradas menos salidas de los movimientos que lo nombran
+function renderStockDicose() {
+  const wrap = document.getElementById("existencias-dicose");
+  if (!wrap) return;
+  if (!items.some((i) => lim(i.dicose))) {
+    wrap.innerHTML = "";
+    wrap.appendChild(el("div", { class: "empty-state" }, [el("p", {},
+      "Todavía no cargaste movimientos con DICOSE. Elegí el DICOSE al cargar cada movimiento; los que ya estaban quedan como \"Sin DICOSE\" hasta que los edites.")]));
+    return;
+  }
+  const nombres = new Map();
+  dicosesLista.forEach((d) => { if (d && lim(d.numero)) nombres.set(lim(d.numero), d.nombre || ""); });
+  const set = new Set(nombres.keys());
+  items.forEach((i) => { if (lim(i.dicose)) set.add(lim(i.dicose)); });
+  const filas = [...set].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const haySin = items.some((i) => !lim(i.dicose));
+  const cats = CATEGORIAS_HACIENDA.filter((c) => items.some((i) => i.categoria === c));
+  const cuenta = (d, c) => items.filter((i) => lim(i.dicose) === d && (c === null || i.categoria === c)).reduce((s, i) => s + signo(i), 0);
+  const celda = (n) => el("td", { class: "num" + (n < 0 ? " gdp-neg" : "") }, n === 0 ? "·" : String(n));
+
+  const table = el("table", { class: "data-table" });
+  table.appendChild(el("thead", {}, el("tr", {}, [
+    el("th", {}, "DICOSE"), el("th", {}, "Nombre"),
+    ...cats.map((c) => el("th", { class: "num" }, c)), el("th", { class: "num" }, "Total"),
+  ])));
+  const tbody = el("tbody");
+  let negativo = false;
+  const fila = (d, etiqueta, nombre, sin) => {
+    const tr = el("tr", { class: sin ? "tz-sin" : "" }, [el("td", {}, el("strong", {}, etiqueta)), el("td", {}, nombre || "")]);
+    cats.forEach((c) => { const n = cuenta(d, c); if (n < 0) negativo = true; tr.appendChild(celda(n)); });
+    const t = cuenta(d, null);
+    if (t < 0) negativo = true;
+    const tc = celda(t);
+    tc.style.fontWeight = "700";
+    tr.appendChild(tc);
+    tbody.appendChild(tr);
+  };
+  filas.forEach((d) => fila(d, d, nombres.get(d), false));
+  if (haySin) fila("", "Sin DICOSE", "movimientos viejos", true);
+  const tot = el("tr", { class: "tz-total" }, [el("td", {}, "TOTAL"), el("td", {})]);
+  cats.forEach((c) => tot.appendChild(el("td", { class: "num" }, String(items.filter((i) => i.categoria === c).reduce((s, i) => s + signo(i), 0)))));
+  tot.appendChild(el("td", { class: "num" }, String(items.reduce((s, i) => s + signo(i), 0))));
+  tbody.appendChild(tot);
+  table.appendChild(tbody);
+  wrap.innerHTML = "";
+  wrap.appendChild(table);
+  if (negativo) wrap.appendChild(el("p", { class: "sub", style: "margin-top:8px" },
+    "Hay números negativos: a ese DICOSE le falta una entrada (por ejemplo la compra o el traslado que lo trajo)." +
+    (haySin ? " Los movimientos viejos sin DICOSE se arreglan con \"Editar\"." : "")));
+}
+
 function renderTable() {
   const wrap = document.getElementById("existencias-table-wrap");
   if (!wrap) return;
@@ -310,7 +471,7 @@ function renderTable() {
   }
   const table = el("table", { class: "data-table" });
   table.appendChild(el("thead", {}, el("tr", {}, [
-    el("th", {}, "Fecha"), el("th", {}, "Categoría"), el("th", {}, "Mov."), el("th", {}, "Motivo"),
+    el("th", {}, "Fecha"), el("th", {}, "Categoría"), el("th", {}, "Mov."), el("th", {}, "Motivo"), el("th", {}, "DICOSE"),
     el("th", {}, "Cant."), el("th", {}, "Obs."), el("th", {}, "Usuario"), el("th", {}, ""),
   ])));
   const tbody = el("tbody");
@@ -320,6 +481,7 @@ function renderTable() {
       el("td", {}, it.categoria || ""),
       el("td", {}, el("span", { class: "badge " + (it.movimiento === "Entrada" ? "ars" : "usd") }, it.movimiento || "")),
       el("td", {}, it.motivo || ""),
+      el("td", {}, dicoseTexto(it)),
       el("td", { class: "num" }, String(it.cantidad ?? "")),
       el("td", {}, it.observaciones || ""),
       el("td", {}, usuarioBadge(it.usuario)),
@@ -337,10 +499,14 @@ function rowActions(it) {
   editBtn.addEventListener("click", () => startEdit(it));
   const delBtn = el("button", { class: "btn btn-danger-ghost btn-sm" }, "Borrar");
   delBtn.addEventListener("click", async () => {
-    if (!confirmar("¿Borrar este movimiento?")) return;
+    const par = parDe(it);
+    if (!confirmar(it.trasladoId
+      ? "Este movimiento es parte de un traslado: se borran las dos partes (la salida y la entrada). ¿Borrar el traslado?"
+      : "¿Borrar este movimiento?")) return;
     try {
       await deleteDocFrom(COL, it.id);
-      toast("Movimiento borrado");
+      if (par) await deleteDocFrom(COL, par.id);
+      toast(par ? "Traslado borrado" : "Movimiento borrado");
     } catch (err) {
       toast("No se pudo borrar: " + err.message, true);
     }
@@ -356,6 +522,18 @@ function startEdit(it) {
   document.getElementById("ex-categoria").value = it.categoria || CATEGORIAS_HACIENDA[0];
   document.getElementById("ex-movimiento").value = it.movimiento || "Entrada";
   document.getElementById("ex-motivo").value = it.motivo || MOTIVOS_EXISTENCIAS[0];
+  if (it.motivo === MOTIVO_TRASLADO) {
+    // se muestran los dos DICOSE del traslado (origen = la salida, destino = la entrada)
+    const par = parDe(it);
+    const salida = it.movimiento === "Salida" ? it : par;
+    const entrada = it.movimiento === "Entrada" ? it : par;
+    document.getElementById("ex-dicose").value = salida ? lim(salida.dicose) : "";
+    document.getElementById("ex-dicose-destino").value = entrada ? lim(entrada.dicose) : "";
+  } else {
+    document.getElementById("ex-dicose").value = lim(it.dicose);
+    document.getElementById("ex-dicose-destino").value = "";
+  }
+  actualizarModoTraslado();
   document.getElementById("ex-cantidad").value = it.cantidad || "";
   document.getElementById("ex-obs").value = it.observaciones || "";
   document.getElementById("ex-submit-btn").textContent = "Guardar cambios";
