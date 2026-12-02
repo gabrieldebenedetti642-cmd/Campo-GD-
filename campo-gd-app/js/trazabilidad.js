@@ -1,5 +1,5 @@
 import { addDocTo, updateDocIn, deleteDocFrom, listenTo, setSetting, listenSetting } from "./db.js";
-import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, daysBetween } from "./utils.js";
+import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, daysBetween, normCaravana } from "./utils.js";
 import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 import { buildImportPanel, loadSheetJS } from "./importar.js";
 
@@ -26,6 +26,7 @@ let unsubs = [];
 let seleccion = new Set();
 let filtros = { texto: "", estado: "En campo", dicose: "", lote: "", categoria: "" };
 let modoCarga = "pegar";
+let dicoseAuto = ""; // último DICOSE que se completó solo al elegir un lote
 let modalEl = null;
 let modalTipo = null;       // "ficha" | "accion"
 let fichaId = null;
@@ -40,8 +41,9 @@ const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const val = (id) => { const e = document.getElementById(id); return e ? e.value : ""; };
 const limpio = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
 
-// La caravana se compara sin espacios y en mayúsculas ("uy 123 456" = "UY123456")
-export const normCaravana = (s) => String(s ?? "").trim().toUpperCase().replace(/\s+/g, "");
+// La caravana se compara sin espacios y en mayúsculas ("uy 123 456" = "UY123456").
+// La función vive en utils.js (la usan también Pesadas y el Dashboard).
+export { normCaravana };
 
 // Texto pegado -> lista de caravanas. Se separan por renglón, coma, punto y coma o tabulación
 // (los espacios dentro de una caravana se ignoran).
@@ -135,7 +137,7 @@ function fieldSelect(label, id, opciones) {
   return wrap;
 }
 
-const fieldDicose = (label, id) => fieldInput(label, "text", id, "", { list: "tz-dl-dicose", autocomplete: "off", placeholder: "Número de DICOSE" });
+const fieldDicose = (label, id) => fieldInput(label, "text", id, "", { list: "tz-dl-dicose", autocomplete: "off", placeholder: "Nº de DICOSE" });
 
 const badgeEstado = (est) => el("span", { class: "badge " + (est === "En campo" ? "ars" : est === "Vendido" ? "usd" : "tz-muerto") }, est);
 
@@ -362,13 +364,13 @@ function renderLotesTz() {
     return;
   }
   const table = el("table", { class: "data-table" });
-  table.appendChild(el("thead", {}, el("tr", {}, ["Lote", "Categoría", "Compra", "Comprados", "Identificados", "En campo", "Vendidos", "Muertos", "Aviso"]
-    .map((h, i) => el("th", { class: i >= 3 && i <= 7 ? "num" : "" }, h)))));
+  table.appendChild(el("thead", {}, el("tr", {}, ["Lote", "Categoría", "Compra", "DICOSE compra", "Comprados", "Identificados", "En campo", "Vendidos", "Muertos", "Aviso"]
+    .map((h, i) => el("th", { class: i >= 4 && i <= 8 ? "num" : "" }, h)))));
   const tbody = el("tbody");
-  const filaLote = (nombre, cat, compra, comprados, deLote, aviso, clave) => {
+  const filaLote = (nombre, cat, compra, comprados, deLote, aviso, clave, dicoseCompra = "") => {
     const cuenta = (est) => deLote.filter((a) => estadoDe(a) === est).length;
     const tr = el("tr", { class: "tz-click" });
-    [nombre, cat, compra].forEach((t, i) => tr.appendChild(el("td", {}, i === 0 ? el("strong", {}, t) : t)));
+    [nombre, cat, compra, dicoseCompra].forEach((t, i) => tr.appendChild(el("td", {}, i === 0 ? el("strong", {}, t) : t)));
     tr.appendChild(el("td", { class: "num" }, comprados === null ? "" : String(comprados)));
     tr.appendChild(el("td", { class: "num" }, String(deLote.length)));
     tr.appendChild(el("td", { class: "num" }, String(cuenta("En campo"))));
@@ -386,7 +388,7 @@ function renderLotesTz() {
     else if ((l.cantidad || 0) > deLote.length) avisos.push(`Faltan ${l.cantidad - deLote.length} caravanas`);
     else if ((l.cantidad || 0) > 0 && deLote.length > l.cantidad) avisos.push(`Hay ${deLote.length - l.cantidad} más que lo comprado`);
     if (loteVendido(l) && enCampo > 0) avisos.push(`Vendido el ${fmtDate(l.fechaVenta)}: dar de baja ${enCampo}`);
-    filaLote(l.idLote || "(sin ID)", l.categoria || "", fmtDate(l.fechaCompra), l.cantidad || 0, deLote, avisos.join(" · "), l.id);
+    filaLote(l.idLote || "(sin ID)", l.categoria || "", fmtDate(l.fechaCompra), l.cantidad || 0, deLote, avisos.join(" · "), l.id, l.dicoseCompra || "");
   });
   // lotes que se escribieron a mano y no existen en Lotes de Ganado
   const sueltos = new Map();
@@ -454,21 +456,27 @@ function buildCargaPanel() {
 
   const excel = el("div", { id: "tz-excel-box", style: "display:none" });
   excel.appendChild(buildImportPanel({
+    // Sirve el archivo que baja el lector (Tru-Test) tal cual: EID, VID, Date, Time, NOTA, SEXO.
+    // También un Excel armado a mano con Caravana, Fecha, Categoría, DICOSE, Lote, Peso, Procedencia.
     columnDefs: [
-      { key: "caravana", label: "Caravana", type: "text", candidates: ["caravana", "carav"], required: true },
-      { key: "fecha", label: "Fecha", type: "date", candidates: ["fecha"], required: false },
+      { key: "caravana", label: "Caravana (EID)", type: "text", candidates: ["=eid", "electr", "caravana", "carav", "=id"], required: false },
+      { key: "vid", label: "VID (caravana visual)", type: "text", candidates: ["=vid", "visual"], required: false },
+      { key: "fecha", label: "Fecha", type: "date", candidates: ["fecha", "=date"], required: false },
+      { key: "sexo", label: "Sexo", type: "text", candidates: ["=sexo", "=sex"], required: false },
+      { key: "nota", label: "Nota", type: "text", candidates: ["=nota", "=note", "observ"], required: false },
       { key: "categoria", label: "Categoría", type: "text", candidates: ["categor"], required: false },
       { key: "dicose", label: "DICOSE", type: "text", candidates: ["dicose"], required: false },
       { key: "lote", label: "Lote", type: "text", candidates: ["lote"], required: false },
-      { key: "peso", label: "Peso (kg)", type: "number", candidates: ["peso", "kg"], required: false },
+      { key: "peso", label: "Peso (kg)", type: "number", candidates: ["peso", "kg", "weight"], required: false },
       { key: "procedencia", label: "Procedencia", type: "text", candidates: ["procedencia", "vendedor"], required: false },
     ],
+    requiredAny: [["caravana", "vid"]], // cada fila tiene que traer el EID o el VID
     previewColumns: [
-      { key: "caravana", label: "Caravana" }, { key: "fecha", label: "Fecha" }, { key: "categoria", label: "Categoría" },
-      { key: "dicose", label: "DICOSE" }, { key: "lote", label: "Lote" }, { key: "peso", label: "Peso (kg)" },
+      { key: "caravana", label: "Caravana (EID)" }, { key: "vid", label: "VID" }, { key: "fecha", label: "Fecha" },
+      { key: "sexo", label: "Sexo" }, { key: "categoria", label: "Categoría" }, { key: "dicose", label: "DICOSE" }, { key: "lote", label: "Lote" },
     ],
-    ejemploTexto: "Columnas: Caravana (obligatoria) y, si querés, Fecha, Categoría, DICOSE, Lote, Peso y Procedencia. " +
-      "Lo que falte en el archivo se completa con los datos de arriba.",
+    ejemploTexto: "Subí el archivo que baja el lector tal cual (EID, VID, Date, Time, NOTA, SEXO). También sirve un Excel con Caravana y, si querés, " +
+      "Fecha, Categoría, DICOSE, Lote, Peso y Procedencia. Lo que el archivo no trae se completa con los datos de arriba.",
     onConfirm: importarDesdeExcel,
   }));
 
@@ -521,6 +529,14 @@ function onLoteElegido() {
     if (l.fechaCompra) document.getElementById("tz-c-fecha").value = l.fechaCompra;
     if (CATEGORIAS_HACIENDA.includes(l.categoria)) document.getElementById("tz-c-categoria").value = l.categoria;
     document.getElementById("tz-c-origen").value = "Compra";
+    // el DICOSE con el que se hizo la compra (cargado en Lotes de Ganado) queda como "DICOSE donde queda",
+    // salvo que ya hayas escrito otro a mano
+    const dc = limpio(l.dicoseCompra);
+    const actual = limpio(val("tz-c-dicose"));
+    if (dc && (!actual || actual === dicoseAuto)) {
+      document.getElementById("tz-c-dicose").value = dc;
+      dicoseAuto = dc;
+    }
   }
   actualizarHintLote();
   actualizarPreviewCarga();
@@ -532,7 +548,8 @@ function actualizarHintLote() {
   const l = lotes.find((x) => x.id === val("tz-c-lote"));
   if (!l) { hint.textContent = ""; return; }
   const ident = animales.filter((a) => perteneceALote(a, l)).length;
-  hint.textContent = `Se compraron ${l.cantidad || 0} cab. · ya identificadas ${ident} · faltan ${Math.max(0, (l.cantidad || 0) - ident)}`;
+  hint.textContent = `Se compraron ${l.cantidad || 0} cab. · ya identificadas ${ident} · faltan ${Math.max(0, (l.cantidad || 0) - ident)}` +
+    (l.dicoseCompra ? ` · compra con DICOSE ${l.dicoseCompra}` : "");
 }
 
 function actualizarPreviewCarga() {
@@ -598,16 +615,33 @@ async function guardarCargaPegada() {
 
 const resumenCarga = (r) =>
   (r.creados ? `Se guardaron ${pl(r.creados, "animal", "animales")}` : "No se guardó ningún animal") +
-  (r.omitidas.length ? `. Se ${r.omitidas.length === 1 ? "salteó" : "saltearon"} ${pl(r.omitidas.length, "caravana que ya estaba", "caravanas que ya estaban")} en campo` : "");
+  (r.omitidas.length ? `. Se ${r.omitidas.length === 1 ? "salteó" : "saltearon"} ${pl(r.omitidas.length, "caravana que ya estaba", "caravanas que ya estaban")} en campo` : "") +
+  (r.repetidas ? `. ${pl(r.repetidas, "caravana venía repetida", "caravanas venían repetidas")} en el archivo (se cargó una sola vez)` : "");
+
+// SEXO del lector -> "Terneros" / "Terneras". Acepta M/H/F, macho/hembra, male/female.
+function sexoACategoria(s) {
+  const t = String(s || "").trim().toLowerCase();
+  if (!t) return "";
+  if (/^(m|macho|machos|male|toro|novillo|ternero|terneros)$/.test(t)) return "Terneros";
+  if (/^(h|f|hembra|hembras|female|vaca|vaquillona|ternera|terneras)$/.test(t)) return "Terneras";
+  return "";
+}
 
 async function importarDesdeExcel(filas) {
   const com = leerComunes();
   if (!com.fecha) throw new Error("Completá la fecha de ingreso de arriba (se usa cuando el archivo no la trae)");
   const catDe = (t) => CATEGORIAS_HACIENDA.find((c) => c.toLowerCase() === String(t || "").trim().toLowerCase()) || "";
   const armadas = filas.map((f) => {
-    const out = { ...com, caravana: f.caravana };
-    if (f.fecha) out.fecha = f.fecha;
+    // EID es la caravana; si el archivo no lo trae, la caravana es el VID
+    const out = { ...com, caravana: f.caravana || f.vid, caravanaVisual: f.caravana && f.vid ? limpio(f.vid) : "" };
+    if (f.fecha) out.fecha = f.fecha; // la fecha del archivo (cuándo se leyó el animal) manda sobre la de arriba
     if (catDe(f.categoria)) out.categoria = catDe(f.categoria);
+    else {
+      // en los terneros el SEXO decide si son terneros o terneras (solo cuando arriba está una de las dos)
+      const porSexo = sexoACategoria(f.sexo);
+      if (porSexo && (com.categoria === "Terneros" || com.categoria === "Terneras")) out.categoria = porSexo;
+    }
+    if (f.nota) out.obs = limpio(f.nota);
     if (f.dicose) out.dicose = limpio(f.dicose);
     if (f.procedencia) out.procedencia = limpio(f.procedencia);
     if (f.peso > 0) out.pesoIngreso = f.peso;
@@ -626,6 +660,7 @@ function armarAnimal(f, usuario) {
   const detalle = [f.origen, f.procedencia, f.guia ? "guía " + f.guia : ""].filter(Boolean).join(" · ");
   return {
     caravana: f.caravana,
+    caravanaVisual: f.caravanaVisual || "",
     categoria: f.categoria || CATEGORIAS_HACIENDA[0],
     loteRef: f.loteRef || "",
     lote: f.lote || "",
@@ -638,7 +673,7 @@ function armarAnimal(f, usuario) {
     dicoseActual: f.dicose || "",
     estado: "En campo",
     fechaSalida: "", destino: "", dicoseDestino: "", guiaSalida: "", pesoSalida: 0, causaMuerte: "",
-    obs: "",
+    obs: f.obs || "",
     historial: [{ fecha: f.fecha, tipo: "Ingreso", desde: f.dicoseOrigen || "", hacia: f.dicose || "", detalle, usuario }],
     usuario,
   };
@@ -653,15 +688,19 @@ async function crearAnimales(filas) {
   const usuario = getUsuarioActual();
   const nuevos = [];
   const omitidas = [];
+  const vistas = new Set(); // para distinguir "ya estaba en campo" de "venía dos veces en el archivo"
+  let repetidas = 0;
   filas.forEach((f) => {
     const c = normCaravana(f.caravana);
     if (!c) return;
+    if (vistas.has(c)) { repetidas++; return; }
+    vistas.add(c);
     if (enCampo.has(c)) { omitidas.push(c); return; }
     enCampo.add(c);
     nuevos.push(armarAnimal({ ...f, caravana: c }, usuario));
   });
   await enLotes(nuevos, (doc) => addDocTo(COL, doc));
-  return { creados: nuevos.length, omitidas };
+  return { creados: nuevos.length, omitidas, repetidas };
 }
 
 /* ------------------------------- registro de animales ------------------------------- */
@@ -742,7 +781,7 @@ function filtrados() {
     else if (filtros.dicose && dicoseDe(a) !== filtros.dicose) return false;
     if (!coincideLote(a)) return false;
     if (filtros.categoria && a.categoria !== filtros.categoria) return false;
-    if (t && !normCaravana(a.caravana).includes(t)) return false;
+    if (t && !normCaravana(a.caravana).includes(t) && !normCaravana(a.caravanaVisual).includes(t)) return false;
     return true;
   }).sort((a, b) => (b.fechaIngreso || "").localeCompare(a.fechaIngreso || "") ||
     String(a.caravana).localeCompare(String(b.caravana), "es", { numeric: true }));
@@ -791,7 +830,7 @@ function renderTabla() {
     btn.addEventListener("click", () => abrirFicha(a.id));
     tbody.appendChild(el("tr", {}, [
       el("td", {}, chk),
-      el("td", {}, el("strong", {}, a.caravana || "")),
+      el("td", {}, [el("strong", {}, a.caravana || ""), a.caravanaVisual ? el("div", { class: "tz-ficha-sub" }, "VID " + a.caravanaVisual) : null]),
       el("td", {}, a.categoria || ""),
       el("td", {}, etiquetaLote(a)),
       el("td", {}, fmtDate(a.fechaIngreso)),
@@ -885,6 +924,7 @@ function renderFicha() {
   const dato = (k, v) => (v === "" || v === null || v === undefined ? null :
     el("div", { class: "tz-dato" }, [el("span", { class: "tz-dato-k" }, k), el("span", { class: "tz-dato-v" }, v instanceof Node ? v : String(v))]));
   const grid = el("div", { class: "tz-datos" }, [
+    dato("Caravana visual (VID)", a.caravanaVisual),
     dato("Lote", etiquetaLote(a)),
     dato("Ingresó", `${fmtDate(a.fechaIngreso)}${a.origen ? " · " + a.origen : ""}`),
     dato("Procedencia", a.procedencia),
@@ -967,6 +1007,7 @@ function renderFichaEdicion(a) {
   const cats = CATEGORIAS_HACIENDA.includes(a.categoria) ? CATEGORIAS_HACIENDA : [a.categoria, ...CATEGORIAS_HACIENDA].filter(Boolean);
   const campos = [
     fieldInput("Caravana", "text", "tz-e-car", a.caravana || "", { autocomplete: "off" }),
+    fieldInput("Caravana visual (VID)", "text", "tz-e-vid", a.caravanaVisual || "", { autocomplete: "off" }),
     fieldSelect("Categoría", "tz-e-cat", cats),
     fLote,
     fieldInput("Fecha de ingreso", "date", "tz-e-fecha", a.fechaIngreso || ""),
@@ -1015,7 +1056,7 @@ function renderFichaEdicion(a) {
     if (caravana !== normCaravana(cur.caravana)) hist.push({ fecha: hoy, tipo: "Corrección", desde: "", hacia: "", detalle: `Caravana corregida: ${cur.caravana} → ${caravana}`, usuario });
     if (dactual !== dicoseDe(cur)) hist.push({ fecha: hoy, tipo: "Corrección", desde: dicoseDe(cur), hacia: dactual, detalle: "DICOSE actual corregido", usuario });
     const patch = {
-      caravana, categoria: val("tz-e-cat"), loteRef, lote, fechaIngreso: fecha, origen: val("tz-e-origen"),
+      caravana, caravanaVisual: limpio(val("tz-e-vid")), categoria: val("tz-e-cat"), loteRef, lote, fechaIngreso: fecha, origen: val("tz-e-origen"),
       procedencia: limpio(val("tz-e-proc")), dicoseOrigen: limpio(val("tz-e-dorigen")), dicoseActual: dactual,
       guiaIngreso: limpio(val("tz-e-guia")), pesoIngreso: parseFloat(val("tz-e-peso")) || 0, obs: limpio(val("tz-e-obs")), historial: hist,
     };
@@ -1163,7 +1204,7 @@ function filasExport() {
   const animalesRows = lista.map((a) => {
     const up = ultimoPeso(a);
     return {
-      "Caravana": a.caravana || "", "Categoría": a.categoria || "", "Lote": etiquetaLote(a), "Fecha ingreso": fmtDate(a.fechaIngreso),
+      "Caravana": a.caravana || "", "Caravana visual": a.caravanaVisual || "", "Categoría": a.categoria || "", "Lote": etiquetaLote(a), "Fecha ingreso": fmtDate(a.fechaIngreso),
       "Origen": a.origen || "", "Procedencia": a.procedencia || "", "DICOSE origen": a.dicoseOrigen || "", "DICOSE actual": dicoseDe(a),
       "Guía ingreso": a.guiaIngreso || "", "Estado": estadoDe(a), "Fecha salida": fmtDate(a.fechaSalida), "Destino": a.destino || "",
       "DICOSE destino": a.dicoseDestino || "", "Guía salida": a.guiaSalida || "", "Causa muerte": a.causaMuerte || "",
