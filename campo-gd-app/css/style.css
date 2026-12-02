@@ -706,3 +706,57 @@ table.fc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .field-hint { font-size: 11px; color: var(--ink-muted); line-height: 1.3; }
 @media (max-width: 640px) { .fc-fact-txt { max-width: 135px; } .fc-table tr.fc-factura td:first-child { padding-left: 34px; } .fc-niv-txt { display: none; } }
 .data-table td.fc-precio-cab { font-weight: 600; color: var(--green-dark); }
+
+/* ---------- Trazabilidad ---------- */
+.tz-nota { margin: 0 0 12px; font-size: 13px; color: var(--ink-muted); }
+.stat-card .sub { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+.tz-textarea { font-family: 'Inter', sans-serif; font-size: 14.5px; padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 9px; background: #FCFBF8; color: var(--ink); resize: vertical; width: 100%; }
+.tz-textarea:focus { outline: none; border-color: var(--gold); background: #fff; }
+.tz-rango { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.tz-rango input { font-family: 'Inter', sans-serif; font-size: 13.5px; padding: 6px 9px; border: 1.5px solid var(--line); border-radius: 8px; background: #FCFBF8; width: 170px; }
+.tz-rango-lbl { font-size: 12.5px; color: var(--ink-muted); font-weight: 600; }
+.tz-preview { margin-top: 10px; font-size: 13.5px; font-weight: 600; color: var(--green-dark); }
+.tz-preview.tz-warn { color: #8A6D1D; }
+.tz-mini-form { margin-top: 14px; max-width: 760px; }
+.tz-filtros { margin-bottom: 12px; }
+.tz-actionbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; padding: 8px 10px; background: #FCFBF8; border: 1px solid var(--line); border-radius: 10px; }
+.tz-sel-info { font-size: 13px; font-weight: 600; color: var(--ink-muted); margin-right: auto; }
+.tz-actionbar .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.tz-export { margin-left: 8px; }
+.badge.tz-muerto { background: var(--red-bg); color: var(--red); }
+.tz-falta { color: var(--red); font-size: 12.5px; font-weight: 600; }
+.data-table td.tz-corto { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+table.data-table tr.tz-click { cursor: pointer; }
+table.data-table tr.tz-sin td { background: var(--red-bg); }
+table.data-table tr.tz-total td { font-weight: 700; background: #F2F0E7; }
+.data-table td.tz-aviso { white-space: normal; font-size: 12.5px; color: #8A6D1D; min-width: 170px; }
+.data-table td input[type="checkbox"], .data-table th input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+body.tz-modal-open { overflow: hidden; }
+.tz-modal-back { position: fixed; inset: 0; z-index: 40; background: rgba(18, 54, 42, .5); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 28px 12px; }
+.tz-modal { background: var(--panel); border-radius: var(--radius); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); width: 100%; max-width: 860px; padding: 18px 20px 22px; }
+.tz-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.tz-modal-head h2 { font-size: 20px; }
+.tz-ficha-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.tz-ficha-car { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 30px; color: var(--green-dark); line-height: 1.1; }
+.tz-ficha-sub { font-size: 13px; color: var(--ink-muted); }
+.tz-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; margin-bottom: 14px; }
+.tz-dato { display: flex; flex-direction: column; padding: 8px 10px; background: #FCFBF8; border: 1px solid var(--line); border-radius: 8px; }
+.tz-dato-k { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-muted); }
+.tz-dato-v { font-size: 14px; font-weight: 600; color: var(--ink); word-break: break-word; }
+.tz-ficha-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.tz-h3 { font-size: 16px; margin: 18px 0 8px; }
+.tz-resumen-peso { margin: 10px 0 0; font-size: 13.5px; font-weight: 600; color: var(--green-dark); }
+table.data-table th.num { text-align: right; }
+.tz-modal .entry-form { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.tz-modal .entry-form > .field:last-child { grid-column: 1 / -1; }
+.tz-modal .data-table td.tz-corto { white-space: normal; max-width: none; min-width: 180px; }
+@media (min-width: 900px) { .tz-campo-ancho { grid-column: span 2; } }
+@media (max-width: 640px) {
+  .tz-modal-back { padding: 0; }
+  .tz-modal { border-radius: 0; min-height: 100%; padding: 14px 12px 22px; }
+  .tz-rango input { width: 100%; }
+  .tz-ficha-car { font-size: 26px; }
+  .tz-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tz-dato { padding: 6px 8px; }
+  .tz-dato-v { font-size: 13px; }
+}
