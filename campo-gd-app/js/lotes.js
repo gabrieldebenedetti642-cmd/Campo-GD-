@@ -1,4 +1,4 @@
-import { addDocTo, updateDocIn, deleteDocFrom, listenTo } from "./db.js";
+import { addDocTo, updateDocIn, deleteDocFrom, listenTo, listenSetting } from "./db.js";
 import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, daysBetween } from "./utils.js";
 import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 
@@ -14,6 +14,8 @@ let items = [];
 let editingId = null; // lote cuya COMPRA se está corrigiendo
 let ventaId = null;   // lote al que se le está cargando o corrigiendo la VENTA
 let unsub = null;
+let unsubDicoses = null;
+let dicosesLista = []; // "Mis DICOSE" (se cargan en Trazabilidad)
 
 const num = (n, dec = 0) => n.toLocaleString("es-AR", { maximumFractionDigits: dec });
 
@@ -56,6 +58,8 @@ export function renderLotes(container) {
     ])
   );
 
+  if (unsubDicoses) unsubDicoses();
+  unsubDicoses = listenSetting("dicoses", (v) => { dicosesLista = Array.isArray(v) ? v : []; renderDatalistDicose(); });
   if (unsub) unsub();
   unsub = listenTo(COL, (data) => {
     items = data.sort((a, b) => (b.fechaCompra || "").localeCompare(a.fechaCompra || ""));
@@ -68,6 +72,23 @@ export function renderLotes(container) {
 
 export function unmountLotes() {
   if (unsub) unsub();
+  if (unsubDicoses) unsubDicoses();
+}
+
+// DICOSE que se ofrecen al cargar la compra: los de "Mis DICOSE" (se arman en Trazabilidad)
+// más los que ya se usaron en algún lote.
+function renderDatalistDicose() {
+  const dl = document.getElementById("lote-dl-dicose");
+  if (!dl) return;
+  const nombres = new Map();
+  dicosesLista.forEach((d) => { if (d && d.numero) nombres.set(String(d.numero).trim(), d.nombre || ""); });
+  items.forEach((i) => { if (i.dicoseCompra && !nombres.has(i.dicoseCompra)) nombres.set(i.dicoseCompra, ""); });
+  dl.innerHTML = "";
+  [...nombres.keys()].sort((a, b) => a.localeCompare(b, "es", { numeric: true })).forEach((n) => {
+    const o = el("option", { value: n });
+    if (nombres.get(n)) o.setAttribute("label", nombres.get(n));
+    dl.appendChild(o);
+  });
 }
 
 /* ---------------------------- PASO 1: COMPRA ---------------------------- */
@@ -83,6 +104,11 @@ function buildForm() {
   fKgCompra.querySelector("input").step = "0.01";
   const fPrecioCompra = fieldInput("Precio compra (x kg)", "number", "lote-precio-compra", "");
   fPrecioCompra.querySelector("input").step = "0.01";
+  const fDicose = fieldInput("DICOSE (quién compra)", "text", "lote-dicose-compra", "");
+  Object.assign(fDicose.querySelector("input"), { placeholder: "Nº de DICOSE", autocomplete: "off" });
+  fDicose.querySelector("input").setAttribute("list", "lote-dl-dicose");
+  fDicose.appendChild(el("datalist", { id: "lote-dl-dicose" }));
+  fDicose.title = "Número de DICOSE del que compra (el tuyo). Después sirve para cargar las caravanas en Trazabilidad.";
   const fComCompra = fieldInput("Comisión compra (%)", "number", "lote-com-compra", "");
   Object.assign(fComCompra.querySelector("input"), { step: "0.01", min: "0", max: "100", placeholder: "0" });
   const fFlete = fieldInput("Flete compra (total)", "number", "lote-flete-compra", "");
@@ -97,7 +123,7 @@ function buildForm() {
       cancelBtn,
     ]),
   ]);
-  [fId, fCategoria, fCantidad, fMoneda, fFechaCompra, fKgCompra, fPrecioCompra, fComCompra, fFlete, btnRow]
+  [fId, fCategoria, fCantidad, fMoneda, fFechaCompra, fDicose, fKgCompra, fPrecioCompra, fComCompra, fFlete, btnRow]
     .forEach((f) => form.appendChild(f));
 
   form.addEventListener("submit", async (e) => {
@@ -112,6 +138,7 @@ function buildForm() {
       precioCompra: parseFloat(document.getElementById("lote-precio-compra").value) || 0,
       comisionCompra: pct(document.getElementById("lote-com-compra").value),
       fleteCompra: Math.max(0, parseFloat(document.getElementById("lote-flete-compra").value) || 0),
+      dicoseCompra: document.getElementById("lote-dicose-compra").value.trim().replace(/\s+/g, " "),
     };
     if (!data.idLote || !data.fechaCompra || data.cantidad <= 0 || data.kgCompra <= 0 || data.precioCompra <= 0) {
       toast("Completá ID, fecha, cantidad, kg y precio de la compra", true);
@@ -165,6 +192,7 @@ function startEditCompra(it) {
   document.getElementById("lote-precio-compra").value = it.precioCompra || "";
   document.getElementById("lote-com-compra").value = it.comisionCompra || "";
   document.getElementById("lote-flete-compra").value = it.fleteCompra || "";
+  document.getElementById("lote-dicose-compra").value = it.dicoseCompra || "";
   document.getElementById("lote-submit-btn").textContent = "Guardar cambios";
   document.getElementById("lote-cancel-btn").style.display = "";
   document.getElementById("lote-id").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -349,6 +377,7 @@ function calc(it) {
 }
 
 function renderAll() {
+  renderDatalistDicose();
   renderStats();
   renderTable();
 }
@@ -391,7 +420,7 @@ function renderTable() {
   const table = el("table", { class: "data-table" });
   table.appendChild(el("thead", {}, el("tr", {}, [
     el("th", {}, "ID"), el("th", {}, "Categoría"), el("th", {}, "Cant."), el("th", {}, "Moneda"),
-    el("th", {}, "F. compra"), el("th", {}, "Kg compra"), el("th", {}, "Comisión"),
+    el("th", {}, "F. compra"), el("th", { title: "DICOSE de quién compra" }, "DICOSE compra"), el("th", {}, "Kg compra"), el("th", {}, "Comisión"),
     el("th", { title: "Flete de la compra (total). Ya está sumado al costo" }, "Flete"), el("th", {}, "Costo"),
     el("th", { title: "Costo total dividido la cantidad de cabezas (incluye la comisión y el flete de la compra)" }, "Compra x cab."),
     el("th", {}, "F. venta"), el("th", {}, "Kg venta"), el("th", {}, "Ingreso"),
@@ -411,6 +440,7 @@ function renderTable() {
       el("td", { class: "num" }, String(it.cantidad ?? "")),
       el("td", {}, el("span", { class: "badge " + (it.moneda === "USD" ? "usd" : "ars") }, it.moneda || "$")),
       el("td", {}, fmtDate(it.fechaCompra)),
+      el("td", {}, it.dicoseCompra || "-"),
       el("td", { class: "num" }, num(it.kgCompra || 0, 1)),
       el("td", { class: "num" }, comisionTxt(it, c.vendido)),
       el("td", { class: "num" }, fleteDe(it) > 0 ? num(fleteDe(it)) : "-"),
