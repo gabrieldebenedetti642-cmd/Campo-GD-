@@ -6,6 +6,7 @@ import { renderExistencias, unmountExistencias } from "./existencias.js";
 import { renderLluvias, unmountLluvias } from "./lluvias.js";
 import { renderLabores, unmountLabores } from "./labores.js";
 import { renderLotes, unmountLotes } from "./lotes.js";
+import { renderTrazabilidad, unmountTrazabilidad } from "./trazabilidad.js";
 import { renderApuntes, unmountApuntes } from "./apuntes.js";
 import { renderFlujoCaja, unmountFlujoCaja } from "./flujocaja.js";
 import { renderPresupuesto, unmountPresupuesto } from "./presupuesto.js";
@@ -24,6 +25,7 @@ const views = {
   pesadas: { render: renderPesadas, unmount: unmountPesadas, label: "Pesadas" },
   existencias: { render: renderExistencias, unmount: unmountExistencias, label: "Existencias" },
   lotes: { render: renderLotes, unmount: unmountLotes, label: "Lotes de Ganado" },
+  trazabilidad: { render: renderTrazabilidad, unmount: unmountTrazabilidad, label: "Trazabilidad" },
   lluvias: { render: renderLluvias, unmount: unmountLluvias, label: "Lluvias" },
   labores: { render: renderLabores, unmount: unmountLabores, label: "Labores" },
   apuntes: { render: renderApuntes, unmount: unmountApuntes, label: "Apuntes" },
@@ -32,7 +34,7 @@ const views = {
 const GRUPOS_NAV = [
   { label: "", keys: ["dashboard"] },
   { label: "Contabilidad", keys: ["ingresos", "egresos", "flujocaja", "presupuesto", "escenarios"] },
-  { label: "Hacienda y campo", keys: ["pesadas", "existencias", "lotes"] },
+  { label: "Hacienda y campo", keys: ["pesadas", "existencias", "lotes", "trazabilidad"] },
   { label: "Campo", keys: ["lluvias", "labores", "apuntes"] },
 ];
 

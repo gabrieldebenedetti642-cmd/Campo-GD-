@@ -4,14 +4,17 @@ import { el } from "./utils.js";
 
 let sheetJsPromise = null;
 
-function loadSheetJS() {
+export function loadSheetJS() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
   if (sheetJsPromise) return sheetJsPromise;
   sheetJsPromise = new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
     script.onload = () => resolve(window.XLSX);
-    script.onerror = () => reject(new Error("No se pudo cargar la librería para leer Excel (revisá tu conexión a internet)"));
+    script.onerror = () => {
+      sheetJsPromise = null; // para poder reintentar cuando vuelva la conexión
+      reject(new Error("No se pudo cargar la librería para leer Excel (revisá tu conexión a internet)"));
+    };
     document.head.appendChild(script);
   });
   return sheetJsPromise;
@@ -148,8 +151,9 @@ export function buildImportPanel({ columnDefs, previewColumns, onConfirm, ejempl
     btn.disabled = true;
     btn.textContent = "Importando…";
     try {
-      await onConfirm(pendientes);
-      status.textContent = `Listo, se importaron ${pendientes.length} fila(s).`;
+      const resultado = await onConfirm(pendientes);
+      // si onConfirm devuelve un texto, ese es el mensaje (por ejemplo "se salteó 1 repetida")
+      status.textContent = typeof resultado === "string" ? resultado : `Listo, se importaron ${pendientes.length} fila(s).`;
     } catch (err) {
       status.textContent = "Error al importar: " + err.message;
     }
