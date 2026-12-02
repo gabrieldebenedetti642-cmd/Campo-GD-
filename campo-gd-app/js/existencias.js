@@ -502,7 +502,9 @@ function rowActions(it) {
     const par = parDe(it);
     if (!confirmar(it.trasladoId
       ? "Este movimiento es parte de un traslado: se borran las dos partes (la salida y la entrada). ¿Borrar el traslado?"
-      : "¿Borrar este movimiento?")) return;
+      : it.loteId
+        ? `Este movimiento lo cargó solo el lote ${it.loteNombre || ""} de Lotes de Ganado. Si lo borrás, el lote queda como está y Existencias deja de contar esas cabezas. ¿Borrarlo igual?`
+        : "¿Borrar este movimiento?")) return;
     try {
       await deleteDocFrom(COL, it.id);
       if (par) await deleteDocFrom(COL, par.id);
@@ -517,6 +519,11 @@ function rowActions(it) {
 }
 
 function startEdit(it) {
+  // lo cargó Lotes de Ganado solo: se corrige desde la compra o la venta del lote
+  if (it.loteId) {
+    toast(`Este movimiento lo cargó solo el lote ${it.loteNombre || ""} de Lotes de Ganado. Para cambiarlo, editá la ${it.loteTipo === "venta" ? "venta" : "compra"} de ese lote en Lotes de Ganado.`, true);
+    return;
+  }
   editingId = it.id;
   document.getElementById("ex-fecha").value = it.fecha || "";
   document.getElementById("ex-categoria").value = it.categoria || CATEGORIAS_HACIENDA[0];
