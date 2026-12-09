@@ -760,3 +760,25 @@ table.data-table th.num { text-align: right; }
   .tz-dato { padding: 6px 8px; }
   .tz-dato-v { font-size: 13px; }
 }
+
+/* ---- Cartel de cada pestaña: qué se carga a mano y qué llega solo ---- */
+.flujo-nota {
+  display: flex; align-items: flex-start; gap: 12px;
+  margin: 0 0 16px; padding: 10px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--green-mid);
+  border-radius: 10px; font-size: 13px; color: var(--ink-muted);
+}
+.flujo-nota.flujo-auto { border-left-color: var(--gold); background: #FDF8E7; }
+.flujo-nota.flujo-mixto { border-left-color: var(--green-dark); }
+.flujo-chip {
+  flex: 0 0 auto; white-space: nowrap; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; background: var(--green-bg); color: var(--green-dark);
+}
+.flujo-auto .flujo-chip { background: #FDF3DC; color: #8A6D1D; }
+.flujo-mixto .flujo-chip { background: var(--green-dark); color: #fff; }
+.flujo-lineas p { margin: 0 0 3px; }
+.flujo-lineas p:last-child { margin-bottom: 0; }
+.flujo-lineas strong { color: var(--ink); }
+@media (max-width: 640px) {
+  .flujo-nota { flex-direction: column; gap: 6px; }
+}
