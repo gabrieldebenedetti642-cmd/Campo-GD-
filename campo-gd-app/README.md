@@ -6,14 +6,83 @@ Registro Mangas GD.
 
 ## Qué incluye esta versión
 
+**Cartel de cada pestaña**: debajo del título de cada pestaña hay un cartel que
+dice si **se carga a mano**, si **se alimenta sola** o si **se carga y también
+recibe datos solos**, y de dónde le llegan y a dónde van. En resumen:
+- *Se cargan a mano*: Ingresos, Egresos, Pesadas, Lotes de Ganado, Lluvias, Labores y Apuntes.
+- *Se arman solas*: Dashboard (solo se escribe la cotización), Flujo de Caja (solo
+  saldo inicial y supuestos) y Escenarios.
+- *Mixtas*: Existencias (la compra y venta de Lotes entran solas), Trazabilidad
+  (peso, lote y comparación con Existencias llegan solos) y Presupuesto (lo real
+  sale de Ingresos y Egresos).
+- Lotes de Ganado **no** genera facturas: la venta se carga en Ingresos y la
+  compra en Egresos (rubro 2.9). Los textos están en `js/app.js` (`FLUJO`).
+
+**Varios campos**: al entrar, la app pregunta **con qué campo vas a trabajar**.
+Cada campo tiene sus propios números (ingresos, egresos, hacienda, lluvias,
+lotes, presupuesto, etc.), separados de los de los otros. Desde esa misma
+pantalla podés **agregar un campo nuevo** o **renombrar** uno. Arriba, junto al
+logo, siempre dice en qué campo estás ("Campo: ... · cambiar"). Lo que ya estaba
+cargado antes queda en el primer campo ("Campo GD"). La cotización del dólar es
+la misma para todos los campos. La lista de campos se comparte entre los
+aparatos, igual que los datos.
+
 **Dashboard**: KPIs de Ingresos/Egresos/Balance en $ y USD filtrados por año,
-cotización del dólar editable con balance consolidado, y gráficos.
+cotización del dólar editable con balance consolidado, y gráficos. También
+un panel de **Hacienda** con Stock total, Hectáreas, **Carga ganadera
+(UG/ha)** y **Ganancia diaria promedio (kg/día)** — se actualizan solos a
+medida que cargás en Existencias, Potreros y Pesadas. Y un panel de
+**Comercialización** con Precio promedio de compra y de venta (USD/kg),
+Margen promedio (USD/kg) y Kg promedio por cabeza de compra y de venta —
+sale solo de lo que cargues en Lotes de Ganado, todo convertido a USD con
+la cotización para poder comparar.
 
 **Contabilidad**:
-- **Ingresos** / **Egresos**: carga de facturas y gastos (con categoría,
-  moneda), edición y borrado.
-- **Flujo de Caja**: supuestos editables (montos base, % de crecimiento
-  mensual, saldo inicial) y proyección a 24 meses en $ y USD, con gráficos.
+- **Ingresos** / **Egresos**: carga de facturas y gastos ordenada por el
+  **plan de cuentas**: se elige la **Categoría (rubro)** y el desplegable de
+  **Concepto (subrubro)** muestra solo los conceptos de ese rubro (Ingresos:
+  1.1 Venta de hacienda, 1.2 Agricultura, 1.3 Rentas y servicios, 1.4 Otros
+  ingresos; Egresos: 2.1 Sanidad … 2.8 Otros y 2.9 **Compra de hacienda**, con
+  un concepto por categoría más Comisión de compra y Flete de hacienda; la
+  lista completa está en `js/utils.js`, en `PLAN_INGRESOS` y `PLAN_EGRESOS`).
+  Con "Otro" se puede
+  escribir un concepto libre. Egresos suma N° Comprobante y la **fecha de
+  vencimiento de la factura** (opcional): el Flujo de Caja cuenta el gasto
+  en el mes del vencimiento; si no se carga, en la fecha de la factura.
+  Las dos hojas tienen un casillero **"Detalle / observaciones"** (texto
+  libre, hasta 300 caracteres) para anotar de qué es la factura; se ve en la
+  columna "Detalle" de la lista y en las filas de facturas del Flujo de Caja
+  (nivel 4), así se entiende de un vistazo de dónde viene cada una. El
+  escáner no lo completa: se escribe a mano.
+  Las dos hojas tienen un botón **"Escanear factura"**: sacás una foto (o
+  subís una) y prueba en dos pasos, automático:
+  1. Busca el QR de la factura (**DGI Uruguay** — e-Factura, y también AFIP
+     Argentina por si algún día hace falta) y, si lo puede leer, te muestra
+     Fecha, Monto, Moneda y N° de comprobante para confirmar con un botón.
+  2. Si no hay QR legible (pasa seguido si la foto es de la hoja entera y el
+     QR queda chico o borroso), lee el texto de toda la factura y te
+     **sugiere** Fecha, Monto, N° de Comprobante y Proveedor/Cliente —
+     revisables y editables antes de confirmar, con botones para elegir
+     entre varios candidatos si encontró más de uno (por ejemplo, varios
+     montos en la factura).
+  Si en algún momento el QR de DGI deja de leerse bien (por ejemplo si DGI
+  cambia el formato), siempre cae solo al paso 2 en vez de mostrar una
+  tarjeta vacía. La moneda ($ o U$S) no siempre viene en el QR — la app
+  revisa el texto de la factura buscando "USD"/"U$S"/"dólares" para
+  sugerirla sola, y siempre queda como un desplegable editable con un toque
+  en la tarjeta de confirmación por si hay que corregirla. Corrige la
+  orientación de fotos sacadas con el celular. El proveedor es el campo
+  menos confiable de adivinar (el OCR se confunde fácil con logos y texto
+  chico) — conviene revisarlo siempre.
+- **Flujo de Caja**: plan de cuentas con códigos en la columna de la
+  izquierda y los 12 meses del año en las columnas, más "Total anual". Cada
+  categoría (fila verde) muestra el subtotal del mes; tocándola se ven sus
+  conceptos, y tocando un concepto se ve cada factura cargada ahí. Los
+  botones "Ver hasta" 1-2-3-4 abren de una todos los niveles (totales,
+  categorías, conceptos, facturas). Se ve en pesos, en dólares o con todo
+  pasado a dólares a la cotización del Dashboard. Incluye saldo inicial de
+  caja, flujo neto, saldo acumulado y **supuestos** (se cargan por tipo →
+  categoría → concepto, y las celdas con supuestos se marcan en amarillo).
 - **Presupuesto**: presupuesto anual por categoría de egreso (y por
   ingresos totales), comparado contra lo real cargado, por año.
 - **Escenarios**: grilla de sensibilidad del balance consolidado según
@@ -23,11 +92,105 @@ cotización del dólar editable con balance consolidado, y gráficos.
 **Hacienda y campo**:
 - **Pesadas**: carga por caravana con cálculo automático de GDP (ganancia
   diaria de peso) y resumen (cantidad, min, max, promedio, GDP promedio).
+  También podés **importar varias pesadas de una vez desde un Excel o CSV**
+  (columnas Fecha, Caravana y Peso, en cualquier orden). También lee **el
+  archivo que baja el lector (Tru-Test) tal cual**: EID, Date y Weight; si el
+  archivo no trae peso, no se puede cargar acá (se carga en Trazabilidad).
+  Las caravanas se guardan sin espacios y se comparan sin espacios.
 - **Existencias**: movimientos de hacienda (Entrada/Salida, categoría,
-  motivo), con stock actual/mortandad/ventas/compras por categoría, carga
-  de potreros y hectáreas, y cálculo de carga animal.
-- **Lotes de Ganado**: compra-venta de lotes con cálculo automático de
-  costo, ingreso, margen, días en el campo, GDP y margen por cabeza.
+  motivo y **DICOSE**), con stock actual/mortandad/ventas/compras por
+  categoría, carga de potreros y hectáreas, y cálculo de carga animal.
+  - Cada movimiento lleva el **DICOSE** en que ocurre (se elige de "Mis DICOSE"
+    o se escribe; si tenés un solo DICOSE, viene completo). Los movimientos
+    viejos quedan como "Sin DICOSE" hasta que los edites.
+  - Motivo **"Traslado entre DICOSE"**: se carga una sola vez con el DICOSE de
+    origen y el de destino. Se guarda como dos movimientos (Salida del origen y
+    Entrada al destino), así que el stock total no cambia y no cuenta como
+    compra, venta ni muerte. Al editar o borrar uno, se edita o borra el par.
+  - Motivo **"Muerte"**: es siempre una **Salida** (al elegirlo, el movimiento pasa
+    solo a Salida). Si murió un animal identificado, se pone su **Caravana** (o el
+    VID; la app sugiere las que están en campo): al guardar, el animal se da de baja
+    como **Muerto** en Trazabilidad (con la fecha, la causa y una nota en su
+    historial), la cantidad queda en 1 y la categoría y el DICOSE se toman de la
+    ficha del animal. Si el animal no está identificado, se deja la caravana vacía
+    y queda solo en Existencias. Un movimiento atado a una caravana no se edita:
+    se **borra** (la caravana vuelve a "En campo", si seguía como muerta) y se carga
+    de nuevo. La baja hecha desde Trazabilidad ("Registrar muerte") no toca
+    Existencias: por eso conviene cargar las muertes desde Existencias.
+  - Panel **Stock por DICOSE**: cabezas por DICOSE y categoría según los
+    movimientos, con una fila "Sin DICOSE" y el total.
+- **Lotes de Ganado**: se carga en **dos pasos sobre el mismo lote**.
+  1. **Registrar compra** el día que comprás (ID, categoría, cantidad,
+     moneda, fecha, **DICOSE de quién compra**, kg totales, precio por kg,
+     **comisión %** y **flete**). El lote queda "En campo". El DICOSE se elige
+     de "Mis DICOSE" (o se escribe) y después se completa solo en Trazabilidad
+     cuando elegís ese lote.
+  2. Cuando lo vendés (meses o un año después), en la lista tocás **"Registrar
+     venta"** en ese lote y cargás fecha, **DICOSE de donde sale**, kg totales,
+     precio por kg y **comisión %** de la venta. No hay que volver a escribir
+     la compra.
+
+  **Existencias se carga solo.** Al guardar la compra se crea la Entrada
+  (motivo Compra) en el DICOSE de la compra, y al registrar la venta se crea
+  la Salida (motivo Venta) en el DICOSE de donde sale; la cantidad y la
+  categoría son las del lote. Esos movimientos quedan marcados "Lote X ·
+  automático" y atados al lote: si corregís la compra o la venta se corrigen
+  también, "Quitar venta" saca la salida y "Borrar" el lote borra sus
+  movimientos. En Existencias no se editan (se corrigen desde el lote); sí se
+  pueden borrar, con un aviso. Con un solo DICOSE en "Mis DICOSE", viene
+  completo. Los lotes cargados antes de este cambio no crean nada solos (su
+  compra ya se había cargado a mano en Existencias); la venta que registres de
+  ahora en adelante sí descuenta.
+  Mientras escribís la venta ves en vivo el ingreso, el margen y el GDP.
+  La **comisión** (intermediario: 2 %, 3 %, etc.) se **suma al costo** en la
+  compra y se **resta al ingreso** en la venta, así el margen es el real. El
+  **flete** de la compra es un monto total (en la moneda del lote) que se suma
+  al costo del ganado; la comisión se calcula solo sobre los animales, no
+  sobre el flete.
+  Fórmulas: costo = kg compra × precio × (1 + comisión%) + flete · ingreso =
+  kg venta × precio × (1 − comisión%) · margen = ingreso − costo · compra
+  por cabeza = costo ÷ cabezas · venta por cabeza = ingreso ÷ cabezas ·
+  margen por cabeza = margen ÷ cabezas · GDP = (kg venta − kg compra) ÷
+  cabezas ÷ días.
+  Cálculo automático de costo, ingreso, margen, días en el campo, GDP, precio
+  por cabeza de compra y de venta y margen por cabeza; "Editar compra", "Editar venta" y "Quitar venta" (vuelve a
+  "En campo") para corregir. Los precios del panel Comercialización del
+  Dashboard ya incluyen las comisiones.
+- **Trazabilidad**: un registro **por animal (por caravana)**. Sirve para saber,
+  de cada ternero, de dónde vino (compra, lote, guía), en qué **DICOSE** está,
+  por cuáles pasó y cómo salió (venta o muerte).
+  - **Cargar animales**: elegís el lote (de Lotes de Ganado; completa fecha,
+    categoría, origen y el DICOSE de la compra), el DICOSE donde queda, la
+    procedencia y la guía, y pegás las caravanas (una por renglón, o armás un
+    rango "desde / hasta"). También se pueden **importar desde Excel**: sirve
+    **el archivo del lector tal cual** (EID, VID, Date, Time, NOTA, SEXO) o un
+    Excel armado a mano (Caravana + opcionales Fecha, Categoría, DICOSE, Lote,
+    Peso, Procedencia). El EID es la caravana (se guarda sin espacios) y el VID
+    queda como "caravana visual"; la fecha del archivo manda sobre la de arriba;
+    si arriba está Terneros o Terneras, el SEXO decide cuál es; NOTA pasa a
+    observaciones; lo que el archivo no trae se completa con los datos de
+    arriba. Una caravana que ya está en campo no se carga dos veces (ni la que
+    viene repetida dentro del archivo). El buscador encuentra por EID o por VID.
+  - **Hacienda por DICOSE**: cuántos animales hay en cada DICOSE, por categoría
+    (la lista "Mis DICOSE" se arma ahí mismo, con nombre opcional). Si en
+    Existencias ya cargás el DICOSE en los movimientos, se agregan las columnas
+    **Existencias** y **Diferencia** ("faltan identificar N" / "sobran N" /
+    "ok"). Ojo: un traslado hecho acá en Trazabilidad no crea el movimiento en
+    Existencias; la columna Diferencia lo marca hasta que lo cargues allá.
+  - **Lotes comprados e identificados**: compara lo comprado en Lotes de Ganado
+    con las caravanas cargadas y avisa lo que falta, lo que sobra y los lotes
+    ya vendidos que todavía tienen animales en campo.
+  - **Registro de animales**: filtros por caravana, estado, DICOSE, lote y
+    categoría. Se eligen varios y se **trasladan de DICOSE**, se registra la
+    **venta** (comprador, guía, DICOSE de destino) o la **muerte**; cada
+    movimiento queda en el historial del animal. La **ficha** de cada animal
+    muestra todo su historial y sus pesos: las pesadas se leen de la pestaña
+    Pesadas por número de caravana (con la ganancia diaria entre pesadas).
+    "Descargar Excel" baja la lista filtrada con su historial (hoja
+    "Animales" y hoja "Historial"; sin conexión baja un CSV).
+  Los precios y márgenes siguen en Lotes de Ganado; acá solo va la identificación.
+  Cada animal es un documento de la colección `animales`; la lista de DICOSE se
+  guarda como ajuste de cada campo.
 
 **Campo**:
 - **Lluvias**: carga diaria de mm, con grilla mensual (días × meses)
@@ -38,6 +201,36 @@ cotización del dólar editable con balance consolidado, y gráficos.
   vencimientos (30 días) arriba de la tabla.
 
 Con esto ya está todo lo que tenía la planilla Excel, ahora como app.
+
+## Quién cargó cada dato
+
+La primera vez que abrís la app en un aparato, te pide el nombre — lo
+guarda ahí (en ese navegador) y no lo vuelve a pedir. Ese nombre queda
+guardado en cada Ingreso, Egreso, Pesada, movimiento de Existencias, Lote,
+Lluvia, Labor y Apunte que cargues, con un color propio (el mismo nombre
+siempre tiene el mismo color, sin que haga falta configurar nada). Arriba a
+la derecha hay una pastilla con tu nombre y un link "cambiar" por si te
+equivocaste o varias personas comparten el mismo aparato.
+
+Esto no es una contraseña ni una cuenta — cualquiera puede escribir
+cualquier nombre. Es solo para saber quién cargó qué, no para restringir el
+acceso.
+
+## Si no hay señal
+
+La app nunca se cuelga esperando a Firebase: si no hay conexión (por ejemplo
+en el campo sin señal), sigue funcionando guardando en este aparato, y la
+pastilla de arriba avisa "Sin conexión (guardando local)". Apenas vuelva a
+haber señal, la próxima vez que entres a una hoja se conecta sola.
+
+## Carga ganadera (UG)
+
+La Unidad Ganadera (UG) es la forma estándar de comparar carga animal entre
+categorías de distinto tamaño: 1 UG equivale a una vaca de ~380-400 kg que
+gesta y desteta un ternero. Los coeficientes que usa la app (Cocimano et
+al., 1975 — la referencia clásica en Argentina/Uruguay) están en
+`js/utils.js` (`UG_POR_CATEGORIA`), por si en algún momento los querés
+ajustar a tu criterio.
 
 ## Probarla ya, sin configurar nada
 
@@ -106,19 +299,24 @@ index.html          — página principal, arma la barra de navegación
 css/style.css        — estilos (colores, tipografía, layout)
 js/firebase-config.js — tus credenciales de Firebase (editar acá)
 js/db.js              — capa de datos (Firestore o localStorage)
-js/utils.js            — funciones y listas compartidas (categorías, formato, etc.)
-js/ingresos.js          — vista de Ingresos
-js/egresos.js            — vista de Egresos
+js/utils.js            — funciones y listas compartidas (plan de cuentas, formato, etc.)
+js/ingresos.js          — vista de Ingresos (con dropdown de concepto y escáner)
+js/egresos.js            — vista de Egresos (con dropdown de concepto y escáner)
 js/dashboard.js           — vista de Dashboard (KPIs y gráficos)
-js/flujocaja.js            — vista de Flujo de Caja Proyectado
+js/flujocaja.js            — vista de Flujo de Caja (plan de cuentas por niveles)
 js/presupuesto.js           — vista de Presupuesto vs Real
 js/escenarios.js              — vista de Escenarios de Precio
-js/pesadas.js                   — vista de Pesadas (con GDP)
-js/existencias.js                — vista de Existencias (stock, hectáreas, carga animal)
+js/pesadas.js                   — vista de Pesadas (con GDP e importar Excel / archivo del lector)
+js/importar.js                    — utilidad de importación desde Excel/CSV (SheetJS)
+js/facturaScanner.js                — escáner de factura por foto/QR de AFIP (jsQR)
+js/usuario.js                         — quién sos, color por persona, insignia en las tablas
+js/existencias.js                — vista de Existencias (stock, DICOSE y traslados, hectáreas, carga animal)
 js/lotes.js                        — vista de Lotes de Ganado (compra-venta, márgenes)
+js/trazabilidad.js                   — vista de Trazabilidad (registro por caravana, DICOSE, traslados)
 js/lluvias.js                        — vista de Lluvias (con grilla mensual)
 js/labores.js                          — vista de Labores (con resumen por tipo)
 js/apuntes.js                            — vista de Apuntes (mantenimiento)
+js/campo.js                                — elegir/crear campo al entrar, y cambiar de campo
 js/app.js                                  — navegación entre vistas
 assets/logo_gd.png                          — tu logo
 ```
