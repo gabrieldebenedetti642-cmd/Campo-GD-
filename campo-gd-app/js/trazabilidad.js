@@ -1138,6 +1138,10 @@ function abrirAccion(tipo, ids) {
     (activos.length === 1 ? ` — caravana ${activos[0].caravana}` : "") +
     `. Hoy están en: ` + Object.entries(origenes).map(([d, n]) => `${d} (${n})`).join(", ") + "."));
 
+  if (tipo === "muerte") {
+    box.appendChild(el("p", { class: "tz-nota" },
+      "Esto da de baja la caravana en Trazabilidad y nada más. Si querés que también baje del stock de Existencias, cargá la muerte en Existencias poniendo la caravana: ahí se hacen las dos cosas juntas."));
+  }
   const form = el("form", { class: "entry-form", id: "tz-acc-form" });
   const campos = [fieldInput("Fecha", "date", "tz-a-fecha", todayISO())];
   if (tipo === "traslado") {
