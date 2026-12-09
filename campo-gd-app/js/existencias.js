@@ -1,5 +1,5 @@
 import { addDocTo, updateDocIn, deleteDocFrom, listenTo, listenSetting } from "./db.js";
-import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, MOTIVOS_EXISTENCIAS, MOTIVO_TRASLADO } from "./utils.js";
+import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, MOTIVOS_EXISTENCIAS, MOTIVO_TRASLADO, normCaravana } from "./utils.js";
 import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 
 const COL = "existencias";
@@ -13,6 +13,8 @@ let unsub = null;
 let unsubPotreros = null;
 let unsubPesadas = null;
 let unsubDicoses = null;
+let unsubAnimales = null;
+let animales = []; // los animales de Trazabilidad: sirven para dar de baja la caravana de una muerte
 let dicosesLista = []; // "Mis DICOSE" (se arman en Trazabilidad)
 
 // DICOSE sin espacios de más ("  123   456 " -> "123 456")
@@ -20,6 +22,79 @@ const lim = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
 const signo = (i) => (i.movimiento === "Entrada" ? 1 : i.movimiento === "Salida" ? -1 : 0) * (i.cantidad || 0);
 // La otra mitad de un traslado (la salida de una entrada o al revés)
 const parDe = (it) => (it.trasladoId ? items.find((x) => x.trasladoId === it.trasladoId && x.id !== it.id) || null : null);
+
+/* ------------------- muerte con caravana: da de baja el animal en Trazabilidad ------------------- */
+
+const MOTIVO_MUERTE = "Muerte";
+const estadoAnimal = (a) => a.estado || "En campo";
+
+// Qué animal es el que escribió: se busca por caravana o por VID, sin espacios y en mayúsculas
+function resolverCaravana(texto) {
+  const t = normCaravana(texto);
+  const hallados = animales.filter((a) => normCaravana(a.caravana) === t || (a.caravanaVisual && normCaravana(a.caravanaVisual) === t));
+  if (!hallados.length) return { error: "No encuentro la caravana " + lim(texto) + " en Trazabilidad. Revisá el número, o dejá el casillero vacío si el animal no está identificado." };
+  const enCampo = hallados.filter((a) => estadoAnimal(a) === "En campo");
+  if (enCampo.length === 1) return { animal: enCampo[0] };
+  if (enCampo.length > 1) return { error: "Hay más de un animal en campo con ese número: escribí la caravana completa." };
+  return { error: "La caravana " + hallados[0].caravana + " ya figura como " + estadoAnimal(hallados[0]).toLowerCase() + " en Trazabilidad." };
+}
+
+// Misma baja que "Registrar muerte" en Trazabilidad, con el aviso de que vino de Existencias
+async function darDeBajaAnimal(a, fecha, obs) {
+  const detalle = [obs, "cargada en Existencias"].filter(Boolean).join(" · ");
+  const historial = [...(a.historial || []), { fecha, usuario: getUsuarioActual(), tipo: "Muerte", desde: lim(a.dicoseActual), hacia: "", detalle }];
+  await updateDocIn("animales", a.id, { estado: "Muerto", fechaSalida: fecha, causaMuerte: obs || "", historial });
+}
+
+// Si se borra el movimiento, el animal vuelve a "En campo" (solo si sigue figurando muerto por ese movimiento)
+async function devolverAnimal(it) {
+  const a = animales.find((x) => x.id === it.animalId);
+  if (!a || estadoAnimal(a) !== "Muerto") return { salteado: true };
+  if (animales.some((x) => x.id !== a.id && estadoAnimal(x) === "En campo" && normCaravana(x.caravana) === normCaravana(a.caravana))) {
+    return { aviso: "La caravana " + a.caravana + " sigue como muerta porque ya hay otro animal en campo con ese número. Corregila en Trazabilidad." };
+  }
+  const historial = [...(a.historial || []), { fecha: todayISO(), tipo: "Corrección", desde: "", hacia: lim(a.dicoseActual), detalle: "Se deshizo la baja (muerte): se borró el movimiento de Existencias", usuario: getUsuarioActual() }];
+  await updateDocIn("animales", a.id, { estado: "En campo", fechaSalida: "", destino: "", dicoseDestino: "", guiaSalida: "", pesoSalida: 0, causaMuerte: "", historial });
+  return { ok: true };
+}
+
+// Ofrece las caravanas en campo que se parecen a lo que se escribe (máximo 30)
+function sugerirCaravanas() {
+  const dl = document.getElementById("ex-dl-caravana");
+  const inp = document.getElementById("ex-caravana");
+  if (!dl || !inp) return;
+  const t = normCaravana(inp.value);
+  dl.innerHTML = "";
+  if (t.length < 2) return;
+  animales
+    .filter((a) => estadoAnimal(a) === "En campo" && (normCaravana(a.caravana).includes(t) || normCaravana(a.caravanaVisual).includes(t)))
+    .slice(0, 30)
+    .forEach((a) => {
+      const o = el("option", { value: a.caravana });
+      o.setAttribute("label", [a.caravanaVisual ? "VID " + a.caravanaVisual : "", a.categoria, lim(a.dicoseActual) ? "DICOSE " + lim(a.dicoseActual) : ""].filter(Boolean).join(" · "));
+      dl.appendChild(o);
+    });
+}
+
+// Debajo del casillero: qué animal es y qué va a pasar. Al elegir la caravana se completan categoría, DICOSE y cantidad.
+function actualizarNotaCaravana(completar = false) {
+  const inp = document.getElementById("ex-caravana");
+  const nota = document.getElementById("ex-caravana-nota");
+  if (!inp || !nota) return;
+  const texto = lim(inp.value);
+  nota.style.color = "";
+  nota.style.display = document.getElementById("ex-motivo").value === MOTIVO_MUERTE ? "" : "none";
+  if (!texto) { nota.textContent = "Si la ponés, ese animal se da de baja en Trazabilidad al guardar."; return; }
+  const r = resolverCaravana(texto);
+  if (r.error) { nota.textContent = r.error; nota.style.color = "var(--red)"; return; }
+  const a = r.animal;
+  nota.textContent = [a.categoria, lim(a.dicoseActual) ? "DICOSE " + lim(a.dicoseActual) : "", "se da de baja en Trazabilidad al guardar"].filter(Boolean).join(" · ");
+  if (completar) {
+    if (CATEGORIAS_HACIENDA.includes(a.categoria)) document.getElementById("ex-categoria").value = a.categoria;
+    if (lim(a.dicoseActual)) document.getElementById("ex-dicose").value = lim(a.dicoseActual);
+    document.getElementById("ex-cantidad").value = 1;
+  }
+}
 
 export function renderExistencias(container) {
   container.innerHTML = "";
@@ -69,7 +144,12 @@ export function renderExistencias(container) {
   if (unsubPotreros) unsubPotreros();
   if (unsubPesadas) unsubPesadas();
   if (unsubDicoses) unsubDicoses();
+  if (unsubAnimales) unsubAnimales();
 
+  unsubAnimales = listenTo("animales", (data) => {
+    animales = data;
+    actualizarNotaCaravana();
+  });
   unsubDicoses = listenSetting("dicoses", (v) => {
     dicosesLista = Array.isArray(v) ? v : [];
     renderDatalistDicose();
@@ -102,6 +182,7 @@ export function unmountExistencias() {
   if (unsubPotreros) unsubPotreros();
   if (unsubPesadas) unsubPesadas();
   if (unsubDicoses) unsubDicoses();
+  if (unsubAnimales) unsubAnimales();
 }
 
 // Sugerencias de DICOSE: los de "Mis DICOSE" más los que ya se usaron en algún movimiento
@@ -126,6 +207,11 @@ function actualizarModoTraslado() {
   document.getElementById("ex-dicose-destino").closest(".field").style.display = tras ? "" : "none";
   const lbl = document.querySelector('label[for="ex-dicose"]');
   if (lbl) lbl.textContent = tras ? "DICOSE de origen" : "DICOSE";
+  // el casillero de la caravana solo aparece en una muerte
+  const muerte = document.getElementById("ex-motivo").value === MOTIVO_MUERTE;
+  document.getElementById("ex-caravana").closest(".field").style.display = muerte ? "" : "none";
+  if (!muerte) document.getElementById("ex-caravana").value = "";
+  actualizarNotaCaravana();
 }
 
 function limpiarForm(form) {
@@ -155,14 +241,31 @@ function buildForm() {
   });
   fDicose.appendChild(el("datalist", { id: "ex-dl-dicose" }));
   fDestino.style.display = "none";
+  const fCaravana = fieldInput("Caravana (opcional)", "text", "ex-caravana", "");
+  {
+    const inp = fCaravana.querySelector("input");
+    inp.setAttribute("list", "ex-dl-caravana");
+    inp.setAttribute("autocomplete", "off");
+    inp.placeholder = "Caravana o VID (opcional)";
+    fCaravana.appendChild(el("datalist", { id: "ex-dl-caravana" }));
+    fCaravana.style.display = "none";
+    inp.addEventListener("input", () => { sugerirCaravanas(); actualizarNotaCaravana(); });
+    inp.addEventListener("change", () => actualizarNotaCaravana(true));
+  }
   const fCantidad = fieldInput("Cantidad", "number", "ex-cantidad", "");
   const fObs = fieldInput("Observaciones", "text", "ex-obs", "");
   const btnRow = el("div", { class: "field" }, [
     el("label", {}, "\u00A0"),
     el("button", { class: "btn btn-primary", type: "submit", id: "ex-submit-btn" }, "Guardar"),
   ]);
-  [fFecha, fCategoria, fMovimiento, fMotivo, fDicose, fDestino, fCantidad, fObs, btnRow].forEach((f) => form.appendChild(f));
-  fMotivo.querySelector("select").addEventListener("change", actualizarModoTraslado);
+  [fFecha, fCategoria, fMovimiento, fMotivo, fCaravana, fDicose, fDestino, fCantidad, fObs, btnRow].forEach((f) => form.appendChild(f));
+  // qué animal es y qué va a pasar: una fila entera, debajo del botón, para no desacomodar el formulario
+  form.appendChild(el("div", { id: "ex-caravana-nota", style: "grid-column:1/-1; display:none; font-size:13px; color:var(--ink-muted)" }));
+  fMotivo.querySelector("select").addEventListener("change", () => {
+    // una muerte siempre es una salida
+    if (document.getElementById("ex-motivo").value === MOTIVO_MUERTE) document.getElementById("ex-movimiento").value = "Salida";
+    actualizarModoTraslado();
+  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -176,9 +279,24 @@ function buildForm() {
       usuario: getUsuarioActual(),
     };
     const dicose = lim(document.getElementById("ex-dicose").value);
+    const textoCaravana = motivo === MOTIVO_MUERTE ? lim(document.getElementById("ex-caravana").value) : "";
+    if (textoCaravana) base.cantidad = 1; // una caravana es un animal
     if (!base.fecha || !base.cantidad) {
       toast("Completá al menos fecha y cantidad", true);
       return;
+    }
+    // muerte con caravana: se busca el animal en Trazabilidad antes de guardar nada
+    let animal = null;
+    if (textoCaravana) {
+      const r = resolverCaravana(textoCaravana);
+      if (r.error) { toast(r.error, true); return; }
+      animal = r.animal;
+      if (document.getElementById("ex-movimiento").value !== "Salida") { toast("Una muerte es una Salida", true); return; }
+      if (animal.fechaIngreso && base.fecha < animal.fechaIngreso) {
+        toast(`La fecha no puede ser anterior al ingreso de ${animal.caravana} (${fmtDate(animal.fechaIngreso)})`, true);
+        return;
+      }
+      if (CATEGORIAS_HACIENDA.includes(animal.categoria)) base.categoria = animal.categoria;
     }
     const cur = editingId ? items.find((x) => x.id === editingId) : null;
     try {
@@ -207,12 +325,23 @@ function buildForm() {
           return;
         }
         const data = { ...base, movimiento: document.getElementById("ex-movimiento").value, dicose };
-        if (editingId) {
-          await updateDocIn(COL, editingId, data);
-          toast("Movimiento actualizado");
+        if (animal) {
+          // el movimiento queda en el DICOSE donde estaba el animal y atado a él (caravana + animalId)
+          if (lim(animal.dicoseActual)) data.dicose = lim(animal.dicoseActual);
+          data.caravana = animal.caravana;
+          data.animalId = animal.id;
+        }
+        if (editingId) await updateDocIn(COL, editingId, data);
+        else await addDocTo(COL, data);
+        if (animal) {
+          try {
+            await darDeBajaAnimal(animal, base.fecha, base.observaciones);
+            toast("Muerte guardada y caravana " + animal.caravana + " dada de baja en Trazabilidad");
+          } catch (err) {
+            toast("El movimiento se guardó, pero no se pudo dar de baja la caravana " + animal.caravana + ": " + err.message + ". Hacelo en Trazabilidad con \"Registrar muerte\".", true);
+          }
         } else {
-          await addDocTo(COL, data);
-          toast("Movimiento guardado");
+          toast(editingId ? "Movimiento actualizado" : "Movimiento guardado");
         }
       }
       editingId = null;
@@ -483,7 +612,7 @@ function renderTable() {
       el("td", {}, it.motivo || ""),
       el("td", {}, dicoseTexto(it)),
       el("td", { class: "num" }, String(it.cantidad ?? "")),
-      el("td", {}, it.observaciones || ""),
+      el("td", {}, [it.caravana ? el("strong", {}, "Caravana " + it.caravana + (it.observaciones ? " · " : "")) : null, it.observaciones || ""]),
       el("td", {}, usuarioBadge(it.usuario)),
       el("td", {}, rowActions(it)),
     ]));
@@ -504,11 +633,23 @@ function rowActions(it) {
       ? "Este movimiento es parte de un traslado: se borran las dos partes (la salida y la entrada). ¿Borrar el traslado?"
       : it.loteId
         ? `Este movimiento lo cargó solo el lote ${it.loteNombre || ""} de Lotes de Ganado. Si lo borrás, el lote queda como está y Existencias deja de contar esas cabezas. ¿Borrarlo igual?`
-        : "¿Borrar este movimiento?")) return;
+        : it.animalId
+          ? `Este movimiento dio de baja la caravana ${it.caravana || ""} en Trazabilidad. Si lo borrás, la caravana vuelve a "En campo". ¿Borrarlo?`
+          : "¿Borrar este movimiento?")) return;
     try {
       await deleteDocFrom(COL, it.id);
       if (par) await deleteDocFrom(COL, par.id);
-      toast(par ? "Traslado borrado" : "Movimiento borrado");
+      let extra = "";
+      if (it.animalId) {
+        try {
+          const r = await devolverAnimal(it);
+          if (r.ok) extra = ` La caravana ${it.caravana || ""} volvió a "En campo" en Trazabilidad.`;
+          else if (r.aviso) extra = " " + r.aviso;
+        } catch (err) {
+          extra = ` No se pudo devolver la caravana a "En campo": ${err.message}. Hacelo en Trazabilidad.`;
+        }
+      }
+      toast((par ? "Traslado borrado" : "Movimiento borrado") + extra);
     } catch (err) {
       toast("No se pudo borrar: " + err.message, true);
     }
@@ -522,6 +663,11 @@ function startEdit(it) {
   // lo cargó Lotes de Ganado solo: se corrige desde la compra o la venta del lote
   if (it.loteId) {
     toast(`Este movimiento lo cargó solo el lote ${it.loteNombre || ""} de Lotes de Ganado. Para cambiarlo, editá la ${it.loteTipo === "venta" ? "venta" : "compra"} de ese lote en Lotes de Ganado.`, true);
+    return;
+  }
+  // dio de baja una caravana en Trazabilidad: se corrige borrándolo y cargándolo de nuevo
+  if (it.animalId) {
+    toast(`Este movimiento dio de baja la caravana ${it.caravana || ""} en Trazabilidad. Para corregirlo, borralo (la caravana vuelve a "En campo") y cargalo de nuevo.`, true);
     return;
   }
   editingId = it.id;
