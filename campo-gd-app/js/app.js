@@ -38,6 +38,72 @@ const GRUPOS_NAV = [
   { label: "Campo", keys: ["lluvias", "labores", "apuntes"] },
 ];
 
+// Qué se carga a mano y qué llega solo, pestaña por pestaña. Se muestra arriba de cada una.
+//   tipo "manual": se carga acá.  "auto": se arma sola.  "mixto": se carga y además recibe datos solo.
+const FLUJO = {
+  dashboard: { tipo: "auto",
+    carga: "Solo la cotización del dólar, en el casillero Cotización.",
+    recibe: "Ingresos, Egresos, Pesadas, Existencias y Lotes de Ganado." },
+  ingresos: { tipo: "manual",
+    carga: "Las facturas de venta, una por una. La venta de un lote en Lotes de Ganado no genera la factura: se carga acá.",
+    alimenta: "Dashboard, Flujo de Caja, Presupuesto y Escenarios." },
+  egresos: { tipo: "manual",
+    carga: "Las facturas de gastos, una por una. La compra de un lote no genera el gasto: se carga acá (rubro 2.9 Compra de hacienda).",
+    alimenta: "Dashboard, Flujo de Caja, Presupuesto y Escenarios." },
+  flujocaja: { tipo: "auto",
+    carga: "Solo el saldo inicial y los supuestos (lo que pensás que va a pasar).",
+    recibe: "Ingresos y Egresos (el gasto cuenta en el mes del vencimiento) y la cotización del Dashboard." },
+  presupuesto: { tipo: "mixto",
+    carga: "El presupuesto de cada rubro, año por año.",
+    recibe: "Lo real sale solo de Ingresos y Egresos." },
+  escenarios: { tipo: "auto",
+    carga: "Nada: solo elegís el año base.",
+    recibe: "Ingresos y Egresos del año y la cotización del Dashboard." },
+  pesadas: { tipo: "manual",
+    carga: "Los pesos de cada animal.",
+    alimenta: "Trazabilidad (peso de cada caravana), Existencias (carga animal) y Dashboard." },
+  existencias: { tipo: "mixto",
+    carga: "Nacimientos, muertes, cambios de categoría, traslados entre DICOSE y los potreros.",
+    recibe: "La compra y la venta de Lotes de Ganado entran solas, con su DICOSE. Los pesos salen de Pesadas.",
+    alimenta: "Dashboard y la comparación de Trazabilidad. Una muerte con caravana también da de baja ese animal en Trazabilidad." },
+  lotes: { tipo: "manual",
+    carga: "La compra y la venta de cada lote.",
+    alimenta: "Existencias: la compra (entrada) y la venta (salida) se cargan solas, con su DICOSE. También Dashboard y Trazabilidad. No genera facturas: Ingresos y Egresos se cargan aparte." },
+  trazabilidad: { tipo: "mixto",
+    carga: "Las caravanas (archivo del lector, Excel o pegadas) y los traslados, ventas y muertes de cada animal.",
+    recibe: "El peso de cada caravana (de Pesadas), los datos del lote (de Lotes de Ganado) y la comparación con Existencias. Una muerte cargada en Existencias con caravana también da de baja el animal acá." },
+  lluvias: { tipo: "manual", carga: "Los milímetros de cada lluvia.", alimenta: "Nada: es un registro aparte." },
+  labores: { tipo: "manual", carga: "Las labores que hacés.", alimenta: "Nada: es un registro aparte." },
+  apuntes: { tipo: "manual", carga: "Lo que quieras anotar.", alimenta: "Nada: es un registro aparte." },
+};
+const FLUJO_CHIP = { manual: "Se carga a mano", auto: "Se alimenta solo", mixto: "Se carga y también recibe solo" };
+
+function cartelFlujo(name) {
+  const f = FLUJO[name];
+  if (!f) return null;
+  const linea = (titulo, texto) => {
+    if (!texto) return null;
+    const p = document.createElement("p");
+    const b = document.createElement("strong");
+    b.textContent = titulo + " ";
+    p.appendChild(b);
+    p.appendChild(document.createTextNode(texto));
+    return p;
+  };
+  const box = document.createElement("div");
+  box.className = "flujo-nota flujo-" + f.tipo;
+  box.id = "flujo-nota";
+  const chip = document.createElement("span");
+  chip.className = "flujo-chip";
+  chip.textContent = FLUJO_CHIP[f.tipo];
+  const lineas = document.createElement("div");
+  lineas.className = "flujo-lineas";
+  [linea("Cargás acá:", f.carga), linea("Llega solo de:", f.recibe), linea("Alimenta a:", f.alimenta)].forEach((l) => l && lineas.appendChild(l));
+  box.appendChild(chip);
+  box.appendChild(lineas);
+  return box;
+}
+
 let current = null;
 
 function switchTo(name) {
@@ -45,6 +111,13 @@ function switchTo(name) {
   document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   const container = document.getElementById("view-container");
   views[name].render(container);
+  // el cartel va justo debajo del título de la pestaña
+  const cartel = cartelFlujo(name);
+  if (cartel) {
+    const cab = container.querySelector(".page-head") || (container.querySelector("h1") && container.querySelector("h1").parentElement);
+    if (cab) cab.after(cartel);
+    else container.insertBefore(cartel, container.firstChild);
+  }
   current = name;
   window.location.hash = name;
 }
