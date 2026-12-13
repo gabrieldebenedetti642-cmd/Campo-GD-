@@ -5,7 +5,8 @@ import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 // Agricultura: cada SIEMBRA (un cultivo en una chacra, en una campaña) se carga en DOS pasos
 // sobre el mismo registro, igual que Lotes de Ganado:
 //   1) Al sembrar: campaña, cultivo, chacra, propio o arrendado, hectáreas, fecha y los costos
-//      (semilla, fertilizantes, agroquímicos, labores, cosecha, flete, otros y el arrendamiento).
+//      (semilla, siembra, fertilizantes, agroquímicos, combustible, otras labores, cosecha, flete, otros
+//      y el arrendamiento). La siembra (lo que cuesta sembrar) y el combustible van cada uno en su casilla.
 //   2) Al cosechar: kg y precio (o, en las pasturas, lo que rinden por año), desde el botón
 //      "Registrar cosecha" de la propia siembra.
 // Los costos se cargan por hectárea (lo normal) o como total de la siembra, a elección. El arrendamiento se
@@ -33,9 +34,11 @@ const esPastura = (c) => Object.prototype.hasOwnProperty.call(ANIOS_TIPICOS, c);
 
 const COSTOS = [
   ["costoSemilla", "Semilla"],
+  ["costoSiembra", "Siembra"],
   ["costoFertilizante", "Fertilizantes"],
   ["costoAgroquimicos", "Agroquímicos"],
-  ["costoLabores", "Labores y combustible"],
+  ["costoCombustible", "Combustible"],
+  ["costoLabores", "Otras labores"],
   ["costoCosecha", "Cosecha / confección"],
   ["costoFlete", "Flete y acondicionamiento"],
   ["costoOtros", "Otros costos"],
