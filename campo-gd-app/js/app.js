@@ -47,7 +47,7 @@ const GRUPOS_NAV = [
 const FLUJO = {
   dashboard: { tipo: "auto",
     carga: "Solo la cotización del dólar, en el casillero Cotización.",
-    recibe: "Ingresos, Egresos, Pesadas, Existencias y Lotes de Ganado." },
+    recibe: "Ingresos, Egresos, Pesadas, Existencias, Lotes de Ganado y Agricultura." },
   ingresos: { tipo: "manual",
     carga: "Las facturas de venta, una por una. La venta de un lote en Lotes de Ganado no genera la factura: se carga acá.",
     alimenta: "Dashboard, Flujo de Caja, Presupuesto y Escenarios." },
@@ -78,7 +78,7 @@ const FLUJO = {
     recibe: "El peso de cada caravana (de Pesadas), los datos del lote (de Lotes de Ganado) y la comparación con Existencias. Una muerte cargada en Existencias con caravana también da de baja el animal acá." },
   agricultura: { tipo: "manual",
     carga: "Cada siembra (cultivo, chacra, hectáreas, costos y si el campo es propio o arrendado) y, cuando cosechás, los kg y el precio.",
-    alimenta: "Nada por ahora: es un registro aparte. Las facturas de venta de granos y los gastos de insumos se cargan en Ingresos y Egresos." },
+    alimenta: "El bloque Agricultura del Dashboard. Es un registro aparte: las facturas de venta de granos y los gastos de insumos se cargan en Ingresos y Egresos." },
   lluvias: { tipo: "manual", carga: "Los milímetros de cada lluvia.", alimenta: "Nada: es un registro aparte." },
   labores: { tipo: "manual", carga: "Las labores que hacés.", alimenta: "Nada: es un registro aparte." },
   apuntes: { tipo: "manual", carga: "Lo que quieras anotar.", alimenta: "Nada: es un registro aparte." },
