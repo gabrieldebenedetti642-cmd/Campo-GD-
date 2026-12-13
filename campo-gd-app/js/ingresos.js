@@ -163,7 +163,7 @@ function renderTable() {
       el("td", { style: "white-space:normal; min-width:180px; max-width:320px" }, it.observaciones || ""),
       el("td", {}, it.cliente || ""),
       el("td", {}, el("span", { class: "badge " + (it.moneda === "USD" ? "usd" : "ars") }, it.moneda || "$")),
-      el("td", { class: "num" }, fmtMoney(it.monto, it.moneda)),
+      el("td", { class: "num", "data-valor": String(it.monto ?? 0) }, fmtMoney(it.monto, it.moneda)),
       el("td", {}, usuarioBadge(it.usuario)),
       el("td", {}, rowActions(it)),
     ]);
