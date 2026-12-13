@@ -13,8 +13,11 @@ import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 // DICOSE de la compra, y al registrar la venta se crea la Salida (motivo Venta) en el DICOSE
 // de donde sale. Esos movimientos quedan atados al lote (loteId + loteTipo): si se corrige o
 // se borra la compra/venta, se corrige o se borra también el movimiento.
-// Solo se CREAN al cargar la compra o la venta por primera vez; los lotes viejos, cuyos
-// movimientos ya se cargaron a mano en Existencias, no se tocan (así no se duplica nada).
+// Se CREAN al cargar la compra o la venta por primera vez. Si se edita una venta vieja que no
+// tiene su salida en Existencias, la app pregunta si descontarla ahora (por si ya la cargaron
+// a mano, así no se duplica nada).
+// La venta tiene su propio casillero "Cabezas vendidas" (cantidadVenta): si se murió alguna del
+// lote, se venden menos de las que se compraron. Esa cantidad es la que sale de Existencias.
 
 const COL = "lotes";
 const COL_EX = "existencias";
@@ -48,7 +51,7 @@ function datosMov(lote, tipo) {
     categoria: lote.categoria || "",
     movimiento: compra ? "Entrada" : "Salida",
     motivo: compra ? "Compra" : "Venta",
-    cantidad: lote.cantidad || 0,
+    cantidad: (compra ? lote.cantidad : vendidasDe(lote)) || 0,
     dicose: limDicose(compra ? lote.dicoseCompra : lote.dicoseVenta),
     observaciones: "Lote " + (lote.idLote || "") + " · automático",
     loteId: lote.id,
@@ -87,6 +90,12 @@ const textoDicose = (d) => (limDicose(d) ? " (DICOSE " + limDicose(d) + ")" : " 
 // La comisión se calcula sobre los animales (kg x precio), no sobre el flete.
 const pct = (v) => Math.min(100, Math.max(0, parseFloat(v) || 0));
 const fleteDe = (it) => Math.max(0, parseFloat(it.fleteCompra) || 0);
+// Cabezas que se vendieron: las que se cargaron en la venta; si no hay, las que se compraron
+// (cantidadVenta vacío o 0 = se vendieron todas las compradas; así, si se corrige la cantidad de la compra, la venta la sigue)
+const vendidasDe = (it) => {
+  const cv = parseInt(it.cantidadVenta, 10) || 0;
+  return cv > 0 ? (it.cantidad > 0 ? Math.min(cv, it.cantidad) : cv) : it.cantidad || 0;
+};
 const costoDe = (it) => (it.kgCompra || 0) * (it.precioCompra || 0) * (1 + pct(it.comisionCompra) / 100) + fleteDe(it);
 const ingresoDe = (it) => (it.kgVenta || 0) * (it.precioVenta || 0) * (1 - pct(it.comisionVenta) / 100);
 
@@ -292,6 +301,9 @@ function buildVentaPanel() {
 
   const form = el("form", { class: "entry-form", id: "lote-venta-form" });
   const fFecha = fieldInput("Fecha venta", "date", "lote-v-fecha", todayISO());
+  const fCant = fieldInput("Cabezas vendidas", "number", "lote-v-cant", "");
+  Object.assign(fCant.querySelector("input"), { step: "1", min: "1" });
+  fCant.title = "Cuántas cabezas se vendieron. Si se murió alguna del lote, poné solo las que se vendieron: esas son las que salen de Existencias.";
   const fKg = fieldInput("Kg totales venta", "number", "lote-v-kg", "");
   fKg.querySelector("input").step = "0.01";
   const fPrecio = fieldInput("Precio venta (x kg)", "number", "lote-v-precio", "");
@@ -315,8 +327,8 @@ function buildVentaPanel() {
       quitarBtn,
     ]),
   ]);
-  [fFecha, fDicoseV, fKg, fPrecio, fComVenta, btnRow].forEach((f) => form.appendChild(f));
-  ["lote-v-fecha", "lote-v-kg", "lote-v-precio", "lote-v-com"].forEach((id) => {
+  [fFecha, fDicoseV, fCant, fKg, fPrecio, fComVenta, btnRow].forEach((f) => form.appendChild(f));
+  ["lote-v-fecha", "lote-v-cant", "lote-v-kg", "lote-v-precio", "lote-v-com"].forEach((id) => {
     form.querySelector("#" + id).addEventListener("input", updateVentaPreview);
   });
   panel.appendChild(form);
@@ -334,8 +346,17 @@ function buildVentaPanel() {
     const kgVenta = parseFloat(document.getElementById("lote-v-kg").value) || 0;
     const precioVenta = parseFloat(document.getElementById("lote-v-precio").value) || 0;
     const comisionVenta = pct(document.getElementById("lote-v-com").value);
+    const cantidadVenta = parseInt(document.getElementById("lote-v-cant").value, 10) || 0;
     if (!fechaVenta || kgVenta <= 0 || precioVenta <= 0) {
       toast("Completá fecha, kg totales y precio de la venta", true);
+      return;
+    }
+    if (cantidadVenta <= 0) {
+      toast("Completá las cabezas vendidas", true);
+      return;
+    }
+    if (it.cantidad > 0 && cantidadVenta > it.cantidad) {
+      toast("No se pueden vender más cabezas (" + cantidadVenta + ") de las que se compraron (" + it.cantidad + ")", true);
       return;
     }
     if (it.fechaCompra && fechaVenta < it.fechaCompra) {
@@ -346,7 +367,8 @@ function buildVentaPanel() {
     const yaVendido = !!it.fechaVenta && it.kgVenta > 0;
     let loteGuardado = false;
     try {
-      const venta = { fechaVenta, kgVenta, precioVenta, comisionVenta, dicoseVenta };
+      // se guarda solo si son menos que las compradas; si se vendieron todas queda en 0
+      const venta = { fechaVenta, kgVenta, precioVenta, comisionVenta, dicoseVenta, cantidadVenta: cantidadVenta === it.cantidad ? 0 : cantidadVenta };
       await updateDocIn(COL, it.id, { ...venta, usuarioVenta: getUsuarioActual() });
       loteGuardado = true;
       const lote = { ...it, ...venta };
@@ -354,9 +376,15 @@ function buildVentaPanel() {
       let aviso = "";
       if (movDe(it.id, "venta")) {
         await actualizarMovs(lote);
+        aviso = " (Existencias al día)";
       } else if (!yaVendido) {
-        // venta nueva: se descuenta de Existencias. (Una venta vieja, cargada antes de que esto
-        // fuera automático, no crea nada: su movimiento ya se cargó a mano.)
+        // venta nueva: se descuenta de Existencias
+        await crearMov(lote, "venta");
+        aviso = " y descontada de Existencias" + textoDicose(dicoseVenta);
+      } else if (confirmar(
+        "Esta venta todavía no está descontada de Existencias. ¿Descontar ahora " + cantidadVenta + " cabezas" +
+        textoDicose(dicoseVenta) + "?\n\nSi ya la cargaste a mano en Existencias, tocá Cancelar: así no queda duplicada.")) {
+        // venta vieja, de antes de que esto fuera automático: solo se descuenta si lo confirmás
         await crearMov(lote, "venta");
         aviso = " y descontada de Existencias" + textoDicose(dicoseVenta);
       }
@@ -387,6 +415,9 @@ function openVenta(it) {
     `). La venta se carga en ${mon}, la moneda del lote.`;
   document.getElementById("lote-v-fecha").value = it.fechaVenta || todayISO();
   document.getElementById("lote-v-dicose").value = it.dicoseVenta || it.dicoseCompra || dicoseUnico();
+  const cantV = document.getElementById("lote-v-cant");
+  cantV.value = vendidasDe(it) || "";
+  if (it.cantidad > 0) cantV.max = String(it.cantidad); else cantV.removeAttribute("max");
   document.getElementById("lote-v-kg").value = yaVendido ? it.kgVenta : "";
   document.getElementById("lote-v-precio").value = yaVendido ? it.precioVenta : "";
   document.getElementById("lote-v-com").value = yaVendido && it.comisionVenta ? it.comisionVenta : "";
@@ -411,7 +442,7 @@ async function quitarVenta() {
   if (!confirmar("¿Quitar la venta de este lote? Vuelve a quedar \"En campo\" y la compra no se toca." +
     (conMov ? " También se saca la salida que esta venta cargó en Existencias." : ""))) return;
   try {
-    await updateDocIn(COL, it.id, { fechaVenta: "", kgVenta: 0, precioVenta: 0, comisionVenta: 0, usuarioVenta: "", dicoseVenta: "" });
+    await updateDocIn(COL, it.id, { fechaVenta: "", kgVenta: 0, precioVenta: 0, comisionVenta: 0, usuarioVenta: "", dicoseVenta: "", cantidadVenta: 0 });
     try {
       await borrarMovs(it.id, ["venta"]);
     } catch (err) {
@@ -447,14 +478,16 @@ function updateVentaPreview() {
   const ingreso = bruto * (1 - com / 100);
   const margen = ingreso - costo;
   const dias = it.fechaCompra ? daysBetween(it.fechaCompra, fecha) : 0;
-  const gdp = dias > 0 && it.cantidad > 0 ? (kg - (it.kgCompra || 0)) / it.cantidad / dias : null;
+  // cabezas vendidas: lo que dice el casillero (si está vacío, las compradas)
+  const vend = parseInt(document.getElementById("lote-v-cant").value, 10) || it.cantidad || 0;
+  const gdp = dias > 0 && it.cantidad > 0 && vend > 0 ? (kg / vend - (it.kgCompra || 0) / it.cantidad) / dias : null;
   box.style.color = "";
   box.textContent =
     `Ingreso ${mon} ${num(ingreso)}` +
-    (it.cantidad > 0 ? ` (${mon} ${num(ingreso / it.cantidad, 1)} por cabeza)` : "") +
+    (vend > 0 ? ` (${mon} ${num(ingreso / vend, 1)} por cabeza vendida)` : "") +
     (com > 0 ? ` (${mon} ${num(bruto)} menos ${num(com, 2)}% de comisión = ${mon} ${num(bruto - ingreso)})` : "") +
     ` · Margen ${mon} ${num(margen)}` +
-    (it.cantidad > 0 ? ` (${mon} ${num(margen / it.cantidad)} por cabeza)` : "") +
+    (it.cantidad > 0 ? ` (${mon} ${num(margen / it.cantidad)} por cabeza comprada)` : "") +
     ` · ${dias} días en el campo` +
     (gdp !== null ? ` · GDP ${gdp.toFixed(3)} kg/cab/día` : "");
 }
@@ -485,11 +518,13 @@ function calc(it) {
   const margen = vendido ? ingresoTotal - costoTotal : null;
   const margenKg = vendido ? it.kgVenta - it.kgCompra : null;
   const dias = it.fechaCompra ? daysBetween(it.fechaCompra, it.fechaVenta || todayISO()) : null;
-  const gdp = vendido && dias > 0 && it.cantidad > 0 ? margenKg / it.cantidad / dias : null;
+  const vend = vendidasDe(it);
+  // GDP: kg por cabeza al vender (sobre las vendidas) menos kg por cabeza al comprar (sobre las compradas)
+  const gdp = vendido && dias > 0 && it.cantidad > 0 && vend > 0 ? (it.kgVenta / vend - (it.kgCompra || 0) / it.cantidad) / dias : null;
   const margenCabeza = vendido && it.cantidad > 0 ? margen / it.cantidad : null;
-  // precio promedio por cabeza = total dividido la cantidad de cabezas
+  // precio promedio por cabeza = total dividido las cabezas (compradas en la compra, vendidas en la venta)
   const compraCabeza = it.cantidad > 0 ? costoTotal / it.cantidad : null;
-  const ventaCabeza = vendido && it.cantidad > 0 ? ingresoTotal / it.cantidad : null;
+  const ventaCabeza = vendido && vend > 0 ? ingresoTotal / vend : null;
   const estado = vendido ? "Vendido" : "En campo";
   return { costoTotal, ingresoTotal, margen, margenKg, dias, gdp, margenCabeza, compraCabeza, ventaCabeza, estado, vendido };
 }
@@ -542,9 +577,9 @@ function renderTable() {
     el("th", { title: "Flete de la compra (total). Ya está sumado al costo" }, "Flete"), el("th", {}, "Costo"),
     el("th", { title: "Costo total dividido la cantidad de cabezas (incluye la comisión y el flete de la compra)" }, "Compra x cab."),
     el("th", {}, "F. venta"), el("th", {}, "Kg venta"), el("th", {}, "Ingreso"),
-    el("th", { title: "Ingreso total dividido la cantidad de cabezas (ya sin la comisión de venta)" }, "Venta x cab."),
+    el("th", { title: "Ingreso total dividido las cabezas vendidas (ya sin la comisión de venta)" }, "Venta x cab."),
     el("th", {}, "Margen"), el("th", {}, "Días"), el("th", {}, "GDP"),
-    el("th", { title: "Margen dividido la cantidad de cabezas" }, "Margen x cab."),
+    el("th", { title: "Margen dividido las cabezas compradas (si se murió alguna, su costo ya está en el margen)" }, "Margen x cab."),
     el("th", {}, "Estado"), el("th", {}, "Usuario"), el("th", {}, ""),
   ])));
   const tbody = el("tbody");
@@ -555,7 +590,8 @@ function renderTable() {
     tbody.appendChild(el("tr", {}, [
       el("td", {}, it.idLote || ""),
       el("td", {}, it.categoria || ""),
-      el("td", { class: "num" }, String(it.cantidad ?? "")),
+      el("td", { class: "num", title: c.vendido && vendidasDe(it) < (it.cantidad || 0) ? "Se compraron " + it.cantidad + " y se vendieron " + vendidasDe(it) : "" },
+        String(it.cantidad ?? "") + (c.vendido && vendidasDe(it) < (it.cantidad || 0) ? " (vend. " + vendidasDe(it) + ")" : "")),
       el("td", {}, el("span", { class: "badge " + (it.moneda === "USD" ? "usd" : "ars") }, it.moneda || "$")),
       el("td", {}, fmtDate(it.fechaCompra)),
       el("td", {}, it.dicoseCompra || "-"),
