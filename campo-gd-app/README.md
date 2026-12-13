@@ -132,7 +132,15 @@ la cotización para poder comparar.
      compradas; si se murió alguna del lote, se baja el número (por ejemplo,
      22 comprados y 1 muerto: se venden 21). Ese número es el que sale de
      Existencias y el que se usa para la venta por cabeza, el GDP y los kg
-     promedio de venta del Dashboard.
+     promedio de venta del Dashboard. La venta también tiene un casillero
+     **Observaciones** (texto libre, hasta 300 caracteres: comprador, guía, lo
+     que haga falta): se ve en la columna "Observaciones" de la lista y se suma a
+     la nota del movimiento que la venta crea en Existencias.
+  3. **Ver** (botón de cada lote en la lista): abre una **ficha** prolija con
+     todos los datos del lote (compra, venta, margen, días, GDP, observaciones y
+     quién cargó cada paso). Desde ahí se baja como **imagen (PNG)** para
+     mandarla o guardarla, o se usa **Imprimir / guardar PDF** (en la ventana
+     de impresión se elige "Guardar como PDF").
 
   **Existencias se carga solo.** Al guardar la compra se crea la Entrada
   (motivo Compra) en el DICOSE de la compra, y al registrar la venta se crea
