@@ -138,9 +138,9 @@ la cotización para poder comparar.
      la nota del movimiento que la venta crea en Existencias.
   3. **Ver** (botón de cada lote en la lista): abre una **ficha** prolija con
      todos los datos del lote (compra, venta, margen, días, GDP, observaciones y
-     quién cargó cada paso). Desde ahí se baja como **imagen (PNG)** para
-     mandarla o guardarla, o se usa **Imprimir / guardar PDF** (en la ventana
-     de impresión se elige "Guardar como PDF").
+     quién cargó cada paso). Desde ahí se baja como **imagen (PNG)** o como
+     **PDF** (los arma la propia app, sin ventana de impresión), o se usa
+     **Copiar imagen** para pegarla directo en WhatsApp, un mail o un documento.
 
   **Existencias se carga solo.** Al guardar la compra se crea la Entrada
   (motivo Compra) en el DICOSE de la compra, y al registrar la venta se crea
