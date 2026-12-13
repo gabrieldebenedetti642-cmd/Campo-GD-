@@ -224,11 +224,12 @@ la cotización para poder comparar.
   abril a marzo, por ejemplo 2026/27), **cultivo** (soja, maíz, girasol, trigo,
   cebada, avena, colza, raigrás, festuca, trébol y alfalfa), chacra, **tenencia**
   (Propio o Arrendado), hectáreas y fecha de siembra.
-- **Costos por cultivo**: semilla, fertilizantes, agroquímicos, labores y
-  combustible, cosecha / confección, flete y acondicionamiento, y otros. Se
-  cargan **en USD por hectárea** (lo normal) o **en USD en total** para toda la
-  siembra: el casillero "Cargo los costos" lo elige. Abajo del formulario
-  aparece el costo total y por hectárea mientras escribís.
+- **Costos por cultivo**: semilla, **siembra** (lo que cuesta sembrar, en su
+  propia casilla), fertilizantes, agroquímicos, **combustible** (también en su
+  casilla), otras labores, cosecha / confección, flete y acondicionamiento, y
+  otros. Se cargan **en USD por hectárea** (lo normal) o **en USD en total**
+  para toda la siembra: el casillero "Cargo los costos" lo elige. Abajo del
+  formulario aparece el costo total y por hectárea mientras escribís.
 - **Arrendamiento** (solo si la tenencia es Arrendado), siempre **por hectárea y
   por año**, pagado en: **USD por ha** (lo normal), **pesos por ha** (se pide la
   cotización del dólar, que viene del Dashboard y queda guardada en esa siembra)
