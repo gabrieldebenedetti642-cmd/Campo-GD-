@@ -230,10 +230,10 @@ la cotización para poder comparar.
   siembra: el casillero "Cargo los costos" lo elige. Abajo del formulario
   aparece el costo total y por hectárea mientras escribís.
 - **Arrendamiento** (solo si la tenencia es Arrendado), siempre **por hectárea y
-  por año**, pagado en: **$ por ha** (se pide la cotización del dólar, que viene
-  del Dashboard y queda guardada en esa siembra), **USD por ha** o **kg de soja
-  por ha** (se pide el precio de la soja en USD/tn). Todo se pasa a USD para
-  sumarlo a los costos.
+  por año**, pagado en: **USD por ha** (lo normal), **pesos por ha** (se pide la
+  cotización del dólar, que viene del Dashboard y queda guardada en esa siembra)
+  o **kg de soja por ha** (para los campos que se pagan en soja; se pide el
+  precio de la soja en USD/tn). Todo se pasa a USD para sumarlo a los costos.
 - **Praderas** (raigrás, festuca, trébol, alfalfa): aparece el cuadrito **Años
   estimados de duración** (propone 1, 4, 3 y 4 años; se puede cambiar). El costo
   de implantación (semilla, fertilizantes, etc.) se reparte en esos años y el
