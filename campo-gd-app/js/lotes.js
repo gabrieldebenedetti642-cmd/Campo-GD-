@@ -501,7 +501,7 @@ function updateVentaPreview() {
 
 /* ------------------------------ FICHA DEL LOTE (botón "Ver") ------------------------------ */
 // Un pantallazo prolijo con todos los datos del lote: se ve en pantalla, se baja como imagen (PNG)
-// o se imprime / guarda como PDF.
+// o como PDF, o se copia para pegarla.
 
 let fichaEl = null;
 
@@ -694,12 +694,73 @@ function descargarBlob(nombre, blob) {
 function descargarImagenFicha(it) {
   const d = fichaDatos(it);
   const cv = fichaCanvas(d);
-  const nombre = ("Lote_" + (it.idLote || "sin_id")).replace(/[^\wÁÉÍÓÚáéíóúñÑ-]+/g, "_") + "_" + todayISO() + ".png";
+  const nombre = nombreFicha(it, "png");
   cv.toBlob((blob) => {
     if (!blob) { toast("No se pudo armar la imagen", true); return; }
     descargarBlob(nombre, blob);
     toast("Imagen descargada: " + nombre);
   }, "image/png");
+}
+
+// PDF de una página A4 con la ficha (la imagen va adentro), armado a mano: no usa la ventana de
+// impresión del navegador, que en algunas ventanas (apps de escritorio) no se abre.
+function armarPdf(jpeg, wPx, hPx) {
+  const enc = new TextEncoder();
+  const pageW = 595.28, pageH = 841.89, margen = 28;
+  const w = pageW - margen * 2;
+  const h = (w * hPx) / wPx;
+  const partes = [];
+  const offsets = [];
+  let largo = 0;
+  const poner = (d) => { const b = typeof d === "string" ? enc.encode(d) : d; partes.push(b); largo += b.length; };
+  poner("%PDF-1.4\n%âãÏÓ\n");
+  const objeto = (n, cuerpo) => { offsets[n] = largo; poner(n + " 0 obj\n" + cuerpo + "\nendobj\n"); };
+  objeto(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  objeto(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  objeto(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageW + " " + pageH + "] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+  offsets[4] = largo;
+  poner("4 0 obj\n<< /Type /XObject /Subtype /Image /Width " + wPx + " /Height " + hPx +
+    " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>\nstream\n");
+  poner(jpeg);
+  poner("\nendstream\nendobj\n");
+  const contenido = "q " + w.toFixed(2) + " 0 0 " + h.toFixed(2) + " " + margen.toFixed(2) + " " + (pageH - margen - h).toFixed(2) + " cm /Im0 Do Q";
+  objeto(5, "<< /Length " + contenido.length + " >>\nstream\n" + contenido + "\nendstream");
+  const xref = largo;
+  let tabla = "xref\n0 6\n0000000000 65535 f \n";
+  for (let i = 1; i <= 5; i++) tabla += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+  poner(tabla + "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+  const todo = new Uint8Array(largo);
+  let pos = 0;
+  partes.forEach((b) => { todo.set(b, pos); pos += b.length; });
+  return new Blob([todo], { type: "application/pdf" });
+}
+
+const nombreFicha = (it, ext) => ("Lote_" + (it.idLote || "sin_id")).replace(/[^\wÁÉÍÓÚáéíóúñÑ-]+/g, "_") + "_" + todayISO() + "." + ext;
+
+async function descargarPdfFicha(it) {
+  try {
+    const cv = fichaCanvas(fichaDatos(it));
+    const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.92));
+    if (!blob) throw new Error("no se pudo armar la imagen");
+    const jpeg = new Uint8Array(await blob.arrayBuffer());
+    const nombre = nombreFicha(it, "pdf");
+    descargarBlob(nombre, armarPdf(jpeg, cv.width, cv.height));
+    toast("PDF descargado: " + nombre);
+  } catch (err) {
+    toast("No se pudo armar el PDF: " + err.message, true);
+  }
+}
+
+// Copia la imagen de la ficha para pegarla (WhatsApp, mail, etc.)
+async function copiarImagenFicha(it) {
+  try {
+    const cv = fichaCanvas(fichaDatos(it));
+    const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    toast("Imagen copiada: pegala donde quieras (WhatsApp, mail, un documento)");
+  } catch (err) {
+    toast("No se pudo copiar la imagen: " + err.message + ". Probá con Descargar imagen.", true);
+  }
 }
 
 function verLote(it) {
@@ -709,8 +770,10 @@ function verLote(it) {
     el("tr", {}, [el("th", {}, k), el("td", {}, v)]))));
   const verImg = el("button", { class: "btn btn-primary btn-sm", type: "button", id: "lf-imagen" }, "Descargar imagen");
   verImg.addEventListener("click", () => descargarImagenFicha(it));
-  const imprimir = el("button", { class: "btn btn-ghost btn-sm", type: "button", id: "lf-imprimir" }, "Imprimir / guardar PDF");
-  imprimir.addEventListener("click", () => window.print());
+  const verPdf = el("button", { class: "btn btn-ghost btn-sm", type: "button", id: "lf-pdf" }, "Descargar PDF");
+  verPdf.addEventListener("click", () => descargarPdfFicha(it));
+  const copiar = el("button", { class: "btn btn-ghost btn-sm", type: "button", id: "lf-copiar" }, "Copiar imagen");
+  copiar.addEventListener("click", () => copiarImagenFicha(it));
   const cerrar = el("button", { class: "btn btn-ghost btn-sm", type: "button", id: "lf-cerrar", "aria-label": "Cerrar" }, "Cerrar");
   cerrar.addEventListener("click", cerrarFicha);
 
@@ -731,7 +794,7 @@ function verLote(it) {
 
   const back = el("div", { class: "tz-modal-back", id: "lote-modal" });
   const card = el("div", { class: "tz-modal lf-modal" }, [
-    el("div", { class: "tz-modal-head lf-no-print" }, [el("div", { class: "lf-acc" }, [verImg, imprimir]), cerrar]),
+    el("div", { class: "tz-modal-head lf-no-print" }, [el("div", { class: "lf-acc" }, [verImg, verPdf, copiar]), cerrar]),
     ficha,
   ]);
   back.appendChild(card);
