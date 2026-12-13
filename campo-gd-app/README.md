@@ -10,7 +10,7 @@ Registro Mangas GD.
 dice si **se carga a mano**, si **se alimenta sola** o si **se carga y también
 recibe datos solos**, y de dónde le llegan y a dónde van. En resumen:
 - *Se cargan a mano*: Ingresos, Egresos, Pesadas, Lotes de Ganado, Agricultura, Lluvias, Labores y Apuntes.
-- *Se arman solas*: Dashboard (solo se escribe la cotización), Flujo de Caja (solo
+- *Se arman solas*: Dashboard (solo se escribe la cotización; también recibe de Agricultura), Flujo de Caja (solo
   saldo inicial y supuestos) y Escenarios.
 - *Mixtas*: Existencias (la compra y venta de Lotes entran solas), Trazabilidad
   (peso, lote y comparación con Existencias llegan solos) y Presupuesto (lo real
@@ -46,7 +46,13 @@ medida que cargás en Existencias, Potreros y Pesadas. Y un panel de
 **Comercialización** con Precio promedio de compra y de venta (USD/kg),
 Margen promedio (USD/kg) y Kg promedio por cabeza de compra y de venta —
 sale solo de lo que cargues en Lotes de Ganado, todo convertido a USD con
-la cotización para poder comparar.
+la cotización para poder comparar. Y un panel de **Agricultura**, por
+**campaña** (de abril a marzo, no por año): siembras, hectáreas (propias y
+arrendadas), costo total (y por ha), ingreso y margen en USD. Sale solo de lo
+que cargues en la pestaña Agricultura y da los mismos números que su resumen:
+el costo suma todas las siembras, el ingreso y el margen solo las que ya tienen
+cosecha (en las pasturas, por año). Arranca en la campaña más reciente y se
+puede cambiar a otra o a "Todas".
 
 **Contabilidad**:
 - **Ingresos** / **Egresos**: carga de facturas y gastos ordenada por el
@@ -152,6 +158,9 @@ la cotización para poder comparar.
      quién cargó cada paso). Desde ahí se baja como **imagen (PNG)** o como
      **PDF** (los arma la propia app, sin ventana de impresión), o se usa
      **Copiar imagen** para pegarla directo en WhatsApp, un mail o un documento.
+     La cabecera de la ficha (en pantalla, en la imagen y en el PDF) lleva el
+     **logo del trigo**, el mismo ícono de la app (`icon-192.png`), que también
+     está en el encabezado de la app y en las pantallas vacías.
 
   **Existencias se carga solo.** Al guardar la compra se crea la Entrada
   (motivo Compra) en el DICOSE de la compra, y al registrar la venta se crea
