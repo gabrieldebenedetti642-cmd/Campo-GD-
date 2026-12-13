@@ -1,6 +1,9 @@
 import { listenTo, listenSetting, setSetting } from "./db.js";
 import { fmtMoney, el, monthLabel, years, daysBetween, normCaravana, CATEGORIAS_EGRESO, CATEGORIAS_HACIENDA, UG_POR_CATEGORIA, toast } from "./utils.js";
+import { resumenAgricultura, campaniasDe } from "./agricultura.js";
 
+let agricultura = [];
+let unsubAgri = null;
 let ingresos = [];
 let egresos = [];
 let pesadas = [];
@@ -80,6 +83,18 @@ export function renderDashboard(container) {
     ])
   );
 
+  // Agricultura: por campaña (abril a marzo), como en la pestaña Agricultura, no por año calendario
+  const selCamp = el("select", { id: "dash-agri-camp" });
+  selCamp.addEventListener("change", () => { selCamp.dataset.tocada = "1"; recomputeAgricultura(); });
+  container.appendChild(
+    el("div", { class: "panel", id: "dash-agri-panel" }, [
+      el("h2", {}, "Agricultura"),
+      el("div", { class: "agri-filtros" }, el("div", { class: "field" }, [el("label", { for: "dash-agri-camp" }, "Campaña"), selCamp])),
+      el("div", { class: "kpi-grid", id: "dash-agri-kpis" }),
+      el("p", { class: "sub", style: "margin-top:10px", id: "dash-agri-nota" }),
+    ])
+  );
+
   container.appendChild(
     el("div", { class: "panel" }, [
       el("h2", {}, "Ingresos vs Egresos por mes"),
@@ -106,6 +121,11 @@ export function renderDashboard(container) {
   if (unsubPesadas) unsubPesadas();
   if (unsubExistencias) unsubExistencias();
   if (unsubPotreros) unsubPotreros();
+  if (unsubAgri) unsubAgri();
+  unsubAgri = listenTo("agricultura", (data) => {
+    agricultura = data;
+    recomputeAgricultura();
+  });
 
   unsubIng = listenTo("ingresos", (data) => {
     ingresos = data;
@@ -150,6 +170,7 @@ export function unmountDashboard() {
   if (unsubExistencias) unsubExistencias();
   if (unsubPotreros) unsubPotreros();
   if (unsubLotes) unsubLotes();
+  if (unsubAgri) unsubAgri();
   Object.values(charts).forEach((c) => c && c.destroy());
   charts = {};
 }
@@ -281,6 +302,35 @@ function recomputeComercial() {
   wrap.appendChild(kpiCard("Margen promedio (USD/kg)", margenUSD.toFixed(2), margenUSD < 0));
   wrap.appendChild(kpiCard("Kg promedio de compra (x cab.)", kgPromCompra.toFixed(1)));
   wrap.appendChild(kpiCard("Kg promedio de venta (x cab.)", kgPromVenta.toFixed(1)));
+}
+
+function recomputeAgricultura() {
+  const wrap = document.getElementById("dash-agri-kpis");
+  const sel = document.getElementById("dash-agri-camp");
+  if (!wrap || !sel) return;
+  // se conserva la campaña elegida; la primera vez, la más reciente
+  const campanias = campaniasDe(agricultura);
+  const opciones = ["Todas", ...campanias];
+  const previo = sel.dataset.tocada === "1" ? sel.value : "";
+  sel.innerHTML = "";
+  opciones.forEach((c) => sel.appendChild(el("option", { value: c }, c)));
+  sel.value = opciones.includes(previo) ? previo : campanias[0] || "Todas";
+
+  const r = resumenAgricultura(agricultura, sel.value);
+  const n = (v, dec = 0) => (Number(v) || 0).toLocaleString("es-AR", { maximumFractionDigits: dec });
+  wrap.innerHTML = "";
+  wrap.appendChild(kpiCard("Siembras", String(r.siembras), false, `${r.hechas} ya ${r.hechas === 1 ? "cosechada" : "cosechadas"}`));
+  wrap.appendChild(kpiCard("Hectáreas sembradas", n(r.ha, 1), false, `${n(r.haPropias, 1)} propias / ${n(r.haArrendadas, 1)} arrendadas`));
+  wrap.appendChild(kpiCard("Costo total (USD)", fmtMoney(r.costo, "USD"), false, r.ha > 0 ? `${fmtMoney(r.costo / r.ha, "USD")} por ha` : ""));
+  wrap.appendChild(kpiCard("Ingreso (USD)", fmtMoney(r.ingreso, "USD"), false, "solo siembras cosechadas"));
+  wrap.appendChild(kpiCard("Margen (USD)", fmtMoney(r.margen, "USD"), r.margen < 0, r.hechas > 0 && r.haHechas > 0 ? `${fmtMoney(r.margen / r.haHechas, "USD")} por ha cosechada` : "sin cosechas todavía"));
+
+  const nota = document.getElementById("dash-agri-nota");
+  if (nota) {
+    nota.textContent = r.siembras
+      ? "En USD. El costo suma todas las siembras de la campaña; el ingreso y el margen cuentan solo las que ya tienen cosecha. En las pasturas, el costo y el ingreso son por año. El detalle por cultivo está en la pestaña Agricultura."
+      : "Todavía no hay siembras cargadas: se cargan en la pestaña Agricultura.";
+  }
 }
 
 function monthlyTotals(list, year, currencyFilter) {
