@@ -824,3 +824,24 @@ table.data-table th.num { text-align: right; }
   body.lf-modal-open .tz-modal { max-width: none; padding: 0; border-radius: 0; box-shadow: none; }
   .lf-head, .lf-kpi, .lf-bloque { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Agricultura ---------- */
+.agri-ancho { grid-column: 1 / -1; }
+.agri-sub {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-size: 12.5px;
+  color: var(--green-dark);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0 4px;
+  margin-top: 4px;
+}
+.agri-filtros { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.agri-filtros .field { min-width: 150px; }
+.agri-nota { margin: 10px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+tr.agri-total td { font-weight: 700; background: #F4F1E8; border-top: 2px solid var(--line); }
+
+/* ---------- botón Descargar Excel (arriba a la derecha de cada pestaña) ---------- */
+.page-head-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
