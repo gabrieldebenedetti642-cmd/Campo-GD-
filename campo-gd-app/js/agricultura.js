@@ -9,8 +9,8 @@ import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 //   2) Al cosechar: kg y precio (o, en las pasturas, lo que rinden por año), desde el botón
 //      "Registrar cosecha" de la propia siembra.
 // Los costos se cargan por hectárea (lo normal) o como total de la siembra, a elección. El arrendamiento se
-// carga en $ por hectárea (con la cotización del dólar, que queda guardada en la siembra), en USD por hectárea
-// o en kg de soja por hectárea (con el precio de la soja). Todo se lleva a USD.
+// carga en USD por hectárea (lo normal), en pesos por hectárea (con la cotización del dólar, que queda guardada
+// en la siembra) o en kg de soja por hectárea (con el precio de la soja). Todo se lleva a USD.
 // El resumen por cultivo suma las siembras y muestra costos y margen de cada uno.
 //
 // PASTURAS (raigrás, festuca, trébol, alfalfa): duran varios años. Se carga una estimación de años
@@ -62,7 +62,7 @@ const arrendamientoHaUsd = (it) => {
   return monto;
 };
 const arrendamientoDe = (it) => (it.tenencia === "Arrendado" ? arrendamientoHaUsd(it) * nz(it.ha) : 0);
-const ARR_MODOS = { "$ por ha": "$", "USD por ha": "USD", "kg de soja por ha": "soja" };
+const ARR_MODOS = { "USD por ha": "USD", "Pesos por ha": "$", "kg de soja por ha": "soja" };
 const COSTO_MODOS = { "USD por ha": "ha", "USD en total": "total" };
 const etiquetaDe = (mapa, codigo) => Object.keys(mapa).find((k) => mapa[k] === codigo);
 
@@ -117,7 +117,7 @@ export function renderAgricultura(container) {
     el("div", { class: "panel" }, [
       el("h2", {}, "Registrar siembra"),
       el("p", { style: "margin:0 0 14px; font-size:13px; color:var(--ink-muted)" },
-        "Cargá la siembra con sus costos (en USD; el arrendamiento lo podés poner en $, en USD o en kg de soja). Cuando coseches, buscala en la lista de abajo y tocá \"Registrar cosecha\": " +
+        "Cargá la siembra con sus costos (en USD; el arrendamiento, en USD, en pesos o en kg de soja). Cuando coseches, buscala en la lista de abajo y tocá \"Registrar cosecha\": " +
         "la siembra queda guardada y solo completás los kg y el precio."),
       buildForm(),
     ])
@@ -313,7 +313,7 @@ function leerForm() {
     fechaSiembra: v("agri-fecha"),
     anios: esPastura(cultivo) ? Math.max(0.5, parseFloat(v("agri-anios")) || ANIOS_TIPICOS[cultivo]) : 0,
     costoModo: COSTO_MODOS[v("agri-costo-modo")] || "ha",
-    arrendamientoModo: v("agri-tenencia") === "Arrendado" ? ARR_MODOS[v("agri-arr-modo")] || "$" : "",
+    arrendamientoModo: v("agri-tenencia") === "Arrendado" ? ARR_MODOS[v("agri-arr-modo")] || "USD" : "",
     arrendamientoHa: v("agri-tenencia") === "Arrendado" ? nz(v("agri-arr")) : 0,
     cotizacionArr: v("agri-tenencia") === "Arrendado" && ARR_MODOS[v("agri-arr-modo")] === "$" ? nz(v("agri-arr-cot")) : 0,
     precioSojaArr: v("agri-tenencia") === "Arrendado" && ARR_MODOS[v("agri-arr-modo")] === "soja" ? nz(v("agri-arr-soja")) : 0,
@@ -327,7 +327,7 @@ function leerForm() {
 function ajustarCampos() {
   const c = getSelectOtroValue("agri-cultivo");
   const arrendado = document.getElementById("agri-tenencia").value === "Arrendado";
-  const modoArr = ARR_MODOS[document.getElementById("agri-arr-modo").value] || "$";
+  const modoArr = ARR_MODOS[document.getElementById("agri-arr-modo").value] || "USD";
   const mostrar = (id, ver) => { const f = document.getElementById(id); if (f) f.style.display = ver ? "" : "none"; };
   mostrar("agri-f-anios", esPastura(c));
   mostrar("agri-f-arrmodo", arrendado);
@@ -335,7 +335,7 @@ function ajustarCampos() {
   mostrar("agri-f-arrcot", arrendado && modoArr === "$");
   mostrar("agri-f-arrsoja", arrendado && modoArr === "soja");
   const labArr = document.querySelector("#agri-f-arr label");
-  if (labArr) labArr.textContent = "Arrendamiento (" + { "$": "$ por ha por año", USD: "USD por ha por año", soja: "kg de soja por ha por año" }[modoArr] + ")";
+  if (labArr) labArr.textContent = "Arrendamiento (" + { "$": "pesos por ha por año", USD: "USD por ha por año", soja: "kg de soja por ha por año" }[modoArr] + ")";
   const porHa = COSTO_MODOS[document.getElementById("agri-costo-modo").value] === "ha";
   document.getElementById("agri-costos-sub").textContent = porHa ? "Costos (USD por hectárea)" : "Costos (USD, el total de la siembra)";
   COSTOS.forEach(([k]) => {
