@@ -107,6 +107,22 @@ function campaniaDe(iso) {
   return a + "/" + String((a + 1) % 100).padStart(2, "0");
 }
 
+// Para el Dashboard: los mismos números que el resumen de esta pestaña. El costo es el de todas las siembras;
+// el ingreso y el margen, solo los de las siembras que ya tienen cosecha (en las pasturas, por año).
+export const campaniasDe = (lista) => [...new Set(lista.map((i) => i.campania).filter(Boolean))].sort().reverse();
+export function resumenAgricultura(lista, campania = "Todas") {
+  const t = { siembras: 0, hechas: 0, ha: 0, haPropias: 0, haHechas: 0, costo: 0, costoHechas: 0, ingreso: 0 };
+  lista.filter((i) => campania === "Todas" || i.campania === campania).forEach((it) => {
+    const c = calc(it);
+    t.siembras++;
+    t.ha += c.ha;
+    if (it.tenencia !== "Arrendado") t.haPropias += c.ha;
+    t.costo += c.periodo;
+    if (c.hecho) { t.hechas++; t.haHechas += c.ha; t.ingreso += c.ingreso; t.costoHechas += c.periodo; }
+  });
+  return { ...t, haArrendadas: t.ha - t.haPropias, margen: t.ingreso - t.costoHechas };
+}
+
 /* --------------------------------- PANTALLA --------------------------------- */
 
 export function renderAgricultura(container) {
