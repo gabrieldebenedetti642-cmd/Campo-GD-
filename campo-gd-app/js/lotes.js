@@ -53,7 +53,7 @@ function datosMov(lote, tipo) {
     motivo: compra ? "Compra" : "Venta",
     cantidad: (compra ? lote.cantidad : vendidasDe(lote)) || 0,
     dicose: limDicose(compra ? lote.dicoseCompra : lote.dicoseVenta),
-    observaciones: "Lote " + (lote.idLote || "") + " · automático",
+    observaciones: "Lote " + (lote.idLote || "") + " · automático" + (!compra && lote.observacionesVenta ? " · " + lote.observacionesVenta : ""),
     loteId: lote.id,
     loteTipo: tipo,
     loteNombre: lote.idLote || "",
@@ -100,6 +100,7 @@ const costoDe = (it) => (it.kgCompra || 0) * (it.precioCompra || 0) * (1 + pct(i
 const ingresoDe = (it) => (it.kgVenta || 0) * (it.precioVenta || 0) * (1 - pct(it.comisionVenta) / 100);
 
 export function renderLotes(container) {
+  cerrarFicha();
   editingId = null;
   ventaId = null;
   container.innerHTML = "";
@@ -152,6 +153,7 @@ export function renderLotes(container) {
 }
 
 export function unmountLotes() {
+  cerrarFicha();
   if (unsub) unsub();
   if (unsubEx) unsubEx();
   if (unsubDicoses) unsubDicoses();
@@ -310,6 +312,9 @@ function buildVentaPanel() {
   fPrecio.querySelector("input").step = "0.01";
   const fComVenta = fieldInput("Comisión venta (%)", "number", "lote-v-com", "");
   Object.assign(fComVenta.querySelector("input"), { step: "0.01", min: "0", max: "100", placeholder: "0" });
+  const fObsV = fieldInput("Observaciones", "text", "lote-v-obs", "");
+  fObsV.classList.add("tz-campo-ancho");
+  Object.assign(fObsV.querySelector("input"), { maxLength: 300, placeholder: "Opcional: comprador, guía, lo que quieras anotar de esta venta", autocomplete: "off" });
   const fDicoseV = fieldInput("DICOSE de donde sale", "text", "lote-v-dicose", "");
   Object.assign(fDicoseV.querySelector("input"), { placeholder: "Nº de DICOSE", autocomplete: "off" });
   fDicoseV.querySelector("input").setAttribute("list", "lote-dl-dicose");
@@ -327,7 +332,7 @@ function buildVentaPanel() {
       quitarBtn,
     ]),
   ]);
-  [fFecha, fDicoseV, fCant, fKg, fPrecio, fComVenta, btnRow].forEach((f) => form.appendChild(f));
+  [fFecha, fDicoseV, fCant, fKg, fPrecio, fComVenta, fObsV, btnRow].forEach((f) => form.appendChild(f));
   ["lote-v-fecha", "lote-v-cant", "lote-v-kg", "lote-v-precio", "lote-v-com"].forEach((id) => {
     form.querySelector("#" + id).addEventListener("input", updateVentaPreview);
   });
@@ -347,6 +352,7 @@ function buildVentaPanel() {
     const precioVenta = parseFloat(document.getElementById("lote-v-precio").value) || 0;
     const comisionVenta = pct(document.getElementById("lote-v-com").value);
     const cantidadVenta = parseInt(document.getElementById("lote-v-cant").value, 10) || 0;
+    const observacionesVenta = document.getElementById("lote-v-obs").value.trim().replace(/\s+/g, " ").slice(0, 300);
     if (!fechaVenta || kgVenta <= 0 || precioVenta <= 0) {
       toast("Completá fecha, kg totales y precio de la venta", true);
       return;
@@ -368,7 +374,7 @@ function buildVentaPanel() {
     let loteGuardado = false;
     try {
       // se guarda solo si son menos que las compradas; si se vendieron todas queda en 0
-      const venta = { fechaVenta, kgVenta, precioVenta, comisionVenta, dicoseVenta, cantidadVenta: cantidadVenta === it.cantidad ? 0 : cantidadVenta };
+      const venta = { fechaVenta, kgVenta, precioVenta, comisionVenta, dicoseVenta, observacionesVenta, cantidadVenta: cantidadVenta === it.cantidad ? 0 : cantidadVenta };
       await updateDocIn(COL, it.id, { ...venta, usuarioVenta: getUsuarioActual() });
       loteGuardado = true;
       const lote = { ...it, ...venta };
@@ -421,6 +427,7 @@ function openVenta(it) {
   document.getElementById("lote-v-kg").value = yaVendido ? it.kgVenta : "";
   document.getElementById("lote-v-precio").value = yaVendido ? it.precioVenta : "";
   document.getElementById("lote-v-com").value = yaVendido && it.comisionVenta ? it.comisionVenta : "";
+  document.getElementById("lote-v-obs").value = yaVendido ? it.observacionesVenta || "" : "";
   document.getElementById("lote-v-submit").textContent = yaVendido ? "Guardar cambios" : "Guardar venta";
   document.getElementById("lote-v-quitar").style.display = yaVendido ? "" : "none";
   updateVentaPreview();
@@ -442,7 +449,7 @@ async function quitarVenta() {
   if (!confirmar("¿Quitar la venta de este lote? Vuelve a quedar \"En campo\" y la compra no se toca." +
     (conMov ? " También se saca la salida que esta venta cargó en Existencias." : ""))) return;
   try {
-    await updateDocIn(COL, it.id, { fechaVenta: "", kgVenta: 0, precioVenta: 0, comisionVenta: 0, usuarioVenta: "", dicoseVenta: "", cantidadVenta: 0 });
+    await updateDocIn(COL, it.id, { fechaVenta: "", kgVenta: 0, precioVenta: 0, comisionVenta: 0, usuarioVenta: "", dicoseVenta: "", cantidadVenta: 0, observacionesVenta: "" });
     try {
       await borrarMovs(it.id, ["venta"]);
     } catch (err) {
@@ -490,6 +497,249 @@ function updateVentaPreview() {
     (it.cantidad > 0 ? ` (${mon} ${num(margen / it.cantidad)} por cabeza comprada)` : "") +
     ` · ${dias} días en el campo` +
     (gdp !== null ? ` · GDP ${gdp.toFixed(3)} kg/cab/día` : "");
+}
+
+/* ------------------------------ FICHA DEL LOTE (botón "Ver") ------------------------------ */
+// Un pantallazo prolijo con todos los datos del lote: se ve en pantalla, se baja como imagen (PNG)
+// o se imprime / guarda como PDF.
+
+let fichaEl = null;
+
+function cerrarFicha() {
+  if (fichaEl) fichaEl.remove();
+  fichaEl = null;
+  document.removeEventListener("keydown", fichaTecla);
+  document.body.classList.remove("tz-modal-open", "lf-modal-open");
+}
+function fichaTecla(e) { if (e.key === "Escape") cerrarFicha(); }
+
+// Todos los datos del lote ya con formato (los usan la ficha en pantalla y la imagen)
+function fichaDatos(it) {
+  const c = calc(it);
+  const mon = it.moneda || "$";
+  const din = (n, dec = 0) => mon + " " + num(n, dec);
+  const kgCab = (kg, cab) => (cab > 0 ? num(kg / cab, 1) + " kg" : "-");
+  const vend = vendidasDe(it);
+  const comision = (v) => (pct(v) > 0 ? num(pct(v), 2) + " %" : "-");
+  const compra = [
+    ["Fecha de compra", it.fechaCompra ? fmtDate(it.fechaCompra) : "-"],
+    ["Categoría", it.categoria || "-"],
+    ["Cabezas compradas", String(it.cantidad ?? 0)],
+    ["DICOSE de compra", it.dicoseCompra || "-"],
+    ["Kg totales", num(it.kgCompra || 0, 1) + " kg"],
+    ["Kg por cabeza", kgCab(it.kgCompra || 0, it.cantidad)],
+    ["Precio por kg", din(it.precioCompra || 0, 2)],
+    ["Comisión de compra", comision(it.comisionCompra)],
+    ["Flete", fleteDe(it) > 0 ? din(fleteDe(it)) : "-"],
+    ["Costo total", din(c.costoTotal || 0)],
+    ["Costo por cabeza", c.compraCabeza === null ? "-" : din(c.compraCabeza, 1)],
+  ];
+  const venta = c.vendido
+    ? [
+        ["Fecha de venta", fmtDate(it.fechaVenta)],
+        ["DICOSE de donde salió", it.dicoseVenta || "-"],
+        ["Cabezas vendidas", String(vend) + (vend < (it.cantidad || 0) ? " (de " + it.cantidad + " compradas)" : "")],
+        ["Kg totales", num(it.kgVenta || 0, 1) + " kg"],
+        ["Kg por cabeza", kgCab(it.kgVenta || 0, vend)],
+        ["Precio por kg", din(it.precioVenta || 0, 2)],
+        ["Comisión de venta", comision(it.comisionVenta)],
+        ["Ingreso total", din(c.ingresoTotal || 0)],
+        ["Venta por cabeza", c.ventaCabeza === null ? "-" : din(c.ventaCabeza, 1)],
+      ]
+    : [["Estado", "Todavía en campo"], ["Días en el campo", c.dias === null ? "-" : String(c.dias)]];
+  const kpis = c.vendido
+    ? [
+        ["Margen total", din(c.margen || 0), (c.margen || 0) < 0],
+        ["Margen por cabeza", c.margenCabeza === null ? "-" : din(c.margenCabeza, 1), (c.margenCabeza || 0) < 0],
+        ["Días en el campo", c.dias === null ? "-" : String(c.dias), false],
+        ["GDP (kg/cab/día)", c.gdp === null ? "-" : c.gdp.toFixed(3), false],
+      ]
+    : [
+        ["Costo total", din(c.costoTotal || 0), false],
+        ["Costo por cabeza", c.compraCabeza === null ? "-" : din(c.compraCabeza, 1), false],
+        ["Días en el campo", c.dias === null ? "-" : String(c.dias), false],
+        ["Kg por cabeza (compra)", kgCab(it.kgCompra || 0, it.cantidad), false],
+      ];
+  const pie = "Compra cargada por " + (it.usuario || "-") + (c.vendido && it.usuarioVenta ? " · Venta cargada por " + it.usuarioVenta : "");
+  return {
+    titulo: "Lote " + (it.idLote || ""),
+    sub: (it.categoria || "") + " · " + (it.cantidad || 0) + " cabezas",
+    estado: c.estado, vendido: c.vendido,
+    compra, venta, kpis,
+    obs: c.vendido ? it.observacionesVenta || "" : "",
+    pie, emitido: fmtDate(todayISO()),
+  };
+}
+
+// La misma ficha dibujada como imagen (PNG), con el estilo del software
+function fichaCanvas(d) {
+  const S = 2, W = 960, PAD = 28, GAP = 20;
+  const FONT = '"Inter", "Helvetica Neue", Arial, sans-serif';
+  const VERDE = "#12362A", DORADO = "#C9A227", GRIS = "#6B7060", TINTA = "#1E2119", LINEA = "#E1DDD0", ROJO = "#B3261E";
+  const medidor = document.createElement("canvas").getContext("2d");
+  const ancho = (txt, font) => { medidor.font = font; return medidor.measureText(txt).width; };
+  const cortar = (txt, font, max) => {
+    if (ancho(txt, font) <= max) return txt;
+    let t = txt;
+    while (t.length > 1 && ancho(t + "…", font) > max) t = t.slice(0, -1);
+    return t + "…";
+  };
+  const envolver = (txt, font, max) => {
+    const out = [];
+    let linea = "";
+    String(txt).split(/\s+/).forEach((w) => {
+      const prueba = linea ? linea + " " + w : w;
+      if (ancho(prueba, font) > max && linea) { out.push(linea); linea = w; } else linea = prueba;
+    });
+    if (linea) out.push(linea);
+    return out;
+  };
+  const colW = (W - PAD * 2 - GAP) / 2;
+  const ROW = 32, HEAD = 96, SEC = 40, KPI_H = 88;
+  const filas = Math.max(d.compra.length, d.venta.length);
+  const obsFont = "500 14px " + FONT;
+  const obsLineas = d.obs ? envolver(d.obs, obsFont, W - PAD * 2 - 28) : [];
+  const obsH = d.obs ? 36 + obsLineas.length * 20 + 10 : 0;
+  const bloqueH = SEC + filas * ROW + 8;
+  const H = HEAD + 22 + bloqueH + 16 + KPI_H + (d.obs ? 16 + obsH : 0) + 16 + 44;
+
+  const cv = document.createElement("canvas");
+  cv.width = W * S;
+  cv.height = H * S;
+  const ctx = cv.getContext("2d");
+  ctx.scale(S, S);
+  const rect = (x, y, w, h, r, fill, stroke) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  };
+  const texto = (txt, x, y, font, color, align = "left") => {
+    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic";
+    ctx.fillText(txt, x, y);
+  };
+
+  // fondo
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, W, H);
+  // cabecera
+  ctx.fillStyle = VERDE;
+  ctx.fillRect(0, 0, W, HEAD);
+  texto("CAMPO GD · GESTIÓN", PAD, 30, "700 12px " + FONT, "#E8C55C");
+  texto(cortar(d.titulo, "800 34px " + FONT, W - PAD * 2 - 170), PAD, 66, "800 34px " + FONT, "#FFFFFF");
+  texto(d.sub, PAD, 86, "500 14px " + FONT, "#C9D6CC");
+  const estado = d.estado.toUpperCase();
+  const ew = ancho(estado, "800 13px " + FONT) + 28;
+  rect(W - PAD - ew, 34, ew, 30, 15, d.vendido ? DORADO : "#2E7D32");
+  texto(estado, W - PAD - ew / 2, 54, "800 13px " + FONT, d.vendido ? VERDE : "#FFFFFF", "center");
+
+  // dos bloques: compra y venta
+  const y0 = HEAD + 22;
+  const bloque = (x, titulo, filasB) => {
+    rect(x, y0, colW, bloqueH, 12, "#FCFBF8", LINEA);
+    texto(titulo.toUpperCase(), x + 16, y0 + 26, "800 13px " + FONT, "#1B5E20");
+    ctx.strokeStyle = LINEA; ctx.beginPath(); ctx.moveTo(x + 16, y0 + 34); ctx.lineTo(x + colW - 16, y0 + 34); ctx.stroke();
+    filasB.forEach(([k, v], i) => {
+      const y = y0 + SEC + i * ROW + 21;
+      texto(k, x + 16, y, "500 13px " + FONT, GRIS);
+      const maxV = colW - 32 - ancho(k, "500 13px " + FONT) - 12;
+      texto(cortar(v, "700 14px " + FONT, maxV), x + colW - 16, y, "700 14px " + FONT, TINTA, "right");
+      if (i < filasB.length - 1) {
+        ctx.strokeStyle = "#EFEBDD"; ctx.beginPath(); ctx.moveTo(x + 16, y0 + SEC + (i + 1) * ROW); ctx.lineTo(x + colW - 16, y0 + SEC + (i + 1) * ROW); ctx.stroke();
+      }
+    });
+  };
+  bloque(PAD, "Compra", d.compra);
+  bloque(PAD + colW + GAP, "Venta", d.venta);
+
+  // resultado
+  const yk = y0 + bloqueH + 16;
+  const kw = (W - PAD * 2 - GAP * 3) / 4;
+  d.kpis.forEach(([k, v, neg], i) => {
+    const x = PAD + i * (kw + GAP);
+    rect(x, yk, kw, KPI_H, 12, neg ? "#FBE9E7" : "#E8F3E7");
+    texto(k.toUpperCase(), x + 14, yk + 26, "700 11px " + FONT, neg ? ROJO : "#1B5E20");
+    texto(cortar(v, "800 21px " + FONT, kw - 28), x + 14, yk + 60, "800 21px " + FONT, neg ? ROJO : VERDE);
+  });
+
+  // observaciones
+  let yy = yk + KPI_H + 16;
+  if (d.obs) {
+    rect(PAD, yy, W - PAD * 2, obsH, 12, "#FFFFFF", LINEA);
+    texto("OBSERVACIONES", PAD + 14, yy + 24, "800 11px " + FONT, GRIS);
+    obsLineas.forEach((l, i) => texto(l, PAD + 14, yy + 46 + i * 20, obsFont, TINTA));
+    yy += obsH + 16;
+  }
+  // pie
+  ctx.strokeStyle = LINEA; ctx.beginPath(); ctx.moveTo(PAD, yy + 4); ctx.lineTo(W - PAD, yy + 4); ctx.stroke();
+  texto(cortar(d.pie, "500 12px " + FONT, W - PAD * 2 - 150), PAD, yy + 28, "500 12px " + FONT, GRIS);
+  texto("Emitido el " + d.emitido, W - PAD, yy + 28, "500 12px " + FONT, GRIS, "right");
+  return cv;
+}
+
+function descargarBlob(nombre, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: nombre });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function descargarImagenFicha(it) {
+  const d = fichaDatos(it);
+  const cv = fichaCanvas(d);
+  const nombre = ("Lote_" + (it.idLote || "sin_id")).replace(/[^\wÁÉÍÓÚáéíóúñÑ-]+/g, "_") + "_" + todayISO() + ".png";
+  cv.toBlob((blob) => {
+    if (!blob) { toast("No se pudo armar la imagen", true); return; }
+    descargarBlob(nombre, blob);
+    toast("Imagen descargada: " + nombre);
+  }, "image/png");
+}
+
+function verLote(it) {
+  cerrarFicha();
+  const d = fichaDatos(it);
+  const tabla = (filas) => el("table", { class: "lf-tabla" }, el("tbody", {}, filas.map(([k, v]) =>
+    el("tr", {}, [el("th", {}, k), el("td", {}, v)]))));
+  const verImg = el("button", { class: "btn btn-primary btn-sm", type: "button", id: "lf-imagen" }, "Descargar imagen");
+  verImg.addEventListener("click", () => descargarImagenFicha(it));
+  const imprimir = el("button", { class: "btn btn-ghost btn-sm", type: "button", id: "lf-imprimir" }, "Imprimir / guardar PDF");
+  imprimir.addEventListener("click", () => window.print());
+  const cerrar = el("button", { class: "btn btn-ghost btn-sm", type: "button", id: "lf-cerrar", "aria-label": "Cerrar" }, "Cerrar");
+  cerrar.addEventListener("click", cerrarFicha);
+
+  const ficha = el("div", { class: "lf-ficha", id: "lote-ficha" }, [
+    el("div", { class: "lf-head" }, [
+      el("div", {}, [el("div", { class: "lf-marca" }, "Campo GD · Gestión"), el("h2", { class: "lf-titulo" }, d.titulo), el("div", { class: "lf-sub" }, d.sub)]),
+      el("span", { class: "badge " + (d.vendido ? "ars" : "usd"), id: "lf-estado" }, d.estado),
+    ]),
+    el("div", { class: "lf-grid" }, [
+      el("div", { class: "lf-bloque" }, [el("h3", {}, "Compra"), tabla(d.compra)]),
+      el("div", { class: "lf-bloque" }, [el("h3", {}, "Venta"), tabla(d.venta)]),
+    ]),
+    el("div", { class: "lf-kpis" }, d.kpis.map(([k, v, neg]) =>
+      el("div", { class: "lf-kpi" + (neg ? " lf-neg" : "") }, [el("span", {}, k), el("strong", {}, v)]))),
+    d.obs ? el("div", { class: "lf-obs" }, [el("span", {}, "Observaciones"), el("p", {}, d.obs)]) : null,
+    el("div", { class: "lf-pie" }, [el("span", {}, d.pie), el("span", {}, "Emitido el " + d.emitido)]),
+  ]);
+
+  const back = el("div", { class: "tz-modal-back", id: "lote-modal" });
+  const card = el("div", { class: "tz-modal lf-modal" }, [
+    el("div", { class: "tz-modal-head lf-no-print" }, [el("div", { class: "lf-acc" }, [verImg, imprimir]), cerrar]),
+    ficha,
+  ]);
+  back.appendChild(card);
+  back.addEventListener("mousedown", (e) => { if (e.target === back) cerrarFicha(); });
+  document.body.appendChild(back);
+  document.body.classList.add("tz-modal-open", "lf-modal-open");
+  document.addEventListener("keydown", fichaTecla);
+  fichaEl = back;
 }
 
 /* --------------------------- CAMPOS AUXILIARES --------------------------- */
@@ -580,7 +830,7 @@ function renderTable() {
     el("th", { title: "Ingreso total dividido las cabezas vendidas (ya sin la comisión de venta)" }, "Venta x cab."),
     el("th", {}, "Margen"), el("th", {}, "Días"), el("th", {}, "GDP"),
     el("th", { title: "Margen dividido las cabezas compradas (si se murió alguna, su costo ya está en el margen)" }, "Margen x cab."),
-    el("th", {}, "Estado"), el("th", {}, "Usuario"), el("th", {}, ""),
+    el("th", { title: "Lo que anotaste al cargar la venta" }, "Observaciones"), el("th", {}, "Estado"), el("th", {}, "Usuario"), el("th", {}, ""),
   ])));
   const tbody = el("tbody");
   items.forEach((it) => {
@@ -608,6 +858,7 @@ function renderTable() {
       el("td", { class: "num" }, c.dias === null ? "-" : String(c.dias)),
       el("td", { class: "num" }, c.gdp === null ? "-" : c.gdp.toFixed(3)),
       el("td", { class: "num" }, c.margenCabeza === null ? "-" : num(c.margenCabeza, 1)),
+      el("td", { style: "white-space:normal; min-width:160px; max-width:300px" }, c.vendido ? it.observacionesVenta || "" : ""),
       el("td", {}, el("span", { class: "badge " + (c.vendido ? "ars" : "usd") }, c.estado)),
       el("td", {}, [
         el("span", { title: "Cargó la compra" }, usuarioBadge(it.usuario)),
@@ -631,6 +882,8 @@ function comisionTxt(it, vendido) {
 
 function rowActions(it, vendido) {
   const wrap = el("div", { class: "row-actions" });
+  const verBtn = el("button", { class: "btn btn-ghost btn-sm", type: "button", "data-accion": "ver", title: "Ver la ficha del lote (imagen o PDF)" }, "Ver");
+  verBtn.addEventListener("click", () => verLote(it));
   const ventaBtn = el(
     "button",
     { class: "btn btn-sm " + (vendido ? "btn-ghost" : "btn-primary"), type: "button", "data-accion": "venta" },
@@ -658,6 +911,7 @@ function rowActions(it, vendido) {
       toast("El lote se borró, pero no se pudieron borrar sus movimientos de Existencias: " + err.message + ". Borralos a mano en Existencias.", true);
     }
   });
+  wrap.appendChild(verBtn);
   wrap.appendChild(ventaBtn);
   wrap.appendChild(editBtn);
   wrap.appendChild(delBtn);
