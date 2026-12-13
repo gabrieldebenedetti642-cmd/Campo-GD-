@@ -62,37 +62,16 @@ h1, h2, h3, .display {
   box-shadow: var(--shadow);
 }
 
+/* Logo de Campo GD: el trigo con el círculo dorado (el mismo ícono de la app, icon-192.png).
+   Las pantallas siguen poniendo <div class="tag-mark"><span>GD</span></div>; acá la imagen reemplaza las letras. */
 .tag-mark {
-  width: 34px;
-  height: 30px;
-  background: var(--green);
-  border-radius: 7px 7px 3px 3px;
-  position: relative;
+  width: 40px;
+  height: 40px;
+  background: url("../icon-192.png") 50% 30% / 124% no-repeat;  /* recorta el margen del ícono: el círculo llena el cuadrito */
+  border-radius: 10px;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid var(--gold);
 }
-.tag-mark::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 11px;
-  height: 9px;
-  background: var(--green);
-  border: 1.5px solid var(--gold);
-  border-radius: 4px 4px 0 0;
-}
-.tag-mark span {
-  font-family: 'Barlow Condensed', sans-serif;
-  font-weight: 800;
-  color: var(--gold-bright);
-  font-size: 13px;
-  letter-spacing: -0.5px;
-}
+.tag-mark span { display: none; }
 
 .topbar-top {
   display: flex;
@@ -343,8 +322,7 @@ table.data-table td.num { text-align: right; font-variant-numeric: tabular-nums;
   padding: 40px 20px;
   color: var(--ink-muted);
 }
-.empty-state .tag-mark { margin: 0 auto 14px; width: 46px; height: 40px; }
-.empty-state .tag-mark span { font-size: 17px; }
+.empty-state .tag-mark { margin: 0 auto 14px; width: 64px; height: 64px; border-radius: 14px; }
 .empty-state p { margin: 4px 0; }
 
 /* ---------- settings row ---------- */
@@ -788,6 +766,8 @@ table.data-table th.num { text-align: right; }
 .lf-acc { display: flex; flex-wrap: wrap; gap: 8px; }
 .lf-ficha { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
 .lf-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 20px; background: var(--green-dark); color: #fff; }
+.lf-logo { width: 64px; height: 64px; border-radius: 14px; flex-shrink: 0; background: url("../icon-192.png") 50% 30% / 124% no-repeat; }
+.lf-head-txt { flex: 1; min-width: 0; }
 .lf-marca { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-bright); }
 .lf-titulo { margin: 2px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 32px; line-height: 1.1; color: #fff; }
 .lf-sub { font-size: 13.5px; color: #C9D6CC; margin-top: 2px; }
@@ -822,7 +802,7 @@ table.data-table th.num { text-align: right; }
   body.lf-modal-open { overflow: visible; }
   body.lf-modal-open .tz-modal-back { position: static; display: block; padding: 0; background: none; overflow: visible; }
   body.lf-modal-open .tz-modal { max-width: none; padding: 0; border-radius: 0; box-shadow: none; }
-  .lf-head, .lf-kpi, .lf-bloque { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lf-head, .lf-kpi, .lf-bloque, .lf-logo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* ---------- Agricultura ---------- */
