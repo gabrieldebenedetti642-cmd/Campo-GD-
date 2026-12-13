@@ -263,7 +263,8 @@ function recomputeComercial() {
   );
 
   const kgVentaTotal = lotesVenta.reduce((s, l) => s + (l.kgVenta || 0), 0);
-  const cabezasVentaTotal = lotesVenta.reduce((s, l) => s + (l.cantidad || 0), 0);
+  // cabezas vendidas: las de la venta (si se murió alguna del lote son menos que las compradas)
+  const cabezasVentaTotal = lotesVenta.reduce((s, l) => s + (parseInt(l.cantidadVenta, 10) > 0 ? parseInt(l.cantidadVenta, 10) : l.cantidad || 0), 0);
   const ingresoUSDTotal = lotesVenta.reduce(
     (s, l) => s + aUSD((l.kgVenta || 0) * (l.precioVenta || 0) * (1 - (l.comisionVenta || 0) / 100), l.moneda, cotizacion), 0
   );
