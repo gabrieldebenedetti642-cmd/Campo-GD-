@@ -9,7 +9,7 @@ Registro Mangas GD.
 **Cartel de cada pestaña**: debajo del título de cada pestaña hay un cartel que
 dice si **se carga a mano**, si **se alimenta sola** o si **se carga y también
 recibe datos solos**, y de dónde le llegan y a dónde van. En resumen:
-- *Se cargan a mano*: Ingresos, Egresos, Pesadas, Lotes de Ganado, Lluvias, Labores y Apuntes.
+- *Se cargan a mano*: Ingresos, Egresos, Pesadas, Lotes de Ganado, Agricultura, Lluvias, Labores y Apuntes.
 - *Se arman solas*: Dashboard (solo se escribe la cotización), Flujo de Caja (solo
   saldo inicial y supuestos) y Escenarios.
 - *Mixtas*: Existencias (la compra y venta de Lotes entran solas), Trazabilidad
@@ -17,6 +17,17 @@ recibe datos solos**, y de dónde le llegan y a dónde van. En resumen:
   sale de Ingresos y Egresos).
 - Lotes de Ganado **no** genera facturas: la venta se carga en Ingresos y la
   compra en Egresos (rubro 2.9). Los textos están en `js/app.js` (`FLUJO`).
+
+**Descargar Excel**: en **todas las pestañas** (arriba a la derecha, al lado del
+título) hay un botón **Descargar Excel**. Baja un archivo `.xlsx` con lo que se
+ve en pantalla, respetando los filtros que tengas puestos: una hoja por cada
+tabla, más una hoja "Resumen" con los cuadros de totales. Los montos, las
+cantidades y las fechas salen como **números y fechas de verdad** (se pueden
+sumar, ordenar y filtrar en Excel) y se muestran igual que en la app ("USD 1.234",
+"7 %", dd/mm/aaaa). Las caravanas y los números de comprobante quedan como
+texto para que Excel no les cambie los dígitos. Funciona sin conexión y sin
+librerías externas (lo arma `js/exportar.js`). Trazabilidad conserva su propio
+botón "Descargar Excel (lista filtrada)" con la hoja de Historial.
 
 **Varios campos**: al entrar, la app pregunta **con qué campo vas a trabajar**.
 Cada campo tiene sus propios números (ingresos, egresos, hacienda, lluvias,
@@ -208,6 +219,38 @@ la cotización para poder comparar.
   Cada animal es un documento de la colección `animales`; la lista de DICOSE se
   guarda como ajuste de cada campo.
 
+**Agricultura** (grupo propio en la barra de arriba):
+- **Registrar siembra** (paso 1): campaña (se propone sola según la fecha: de
+  abril a marzo, por ejemplo 2026/27), **cultivo** (soja, maíz, girasol, trigo,
+  cebada, avena, colza, raigrás, festuca, trébol y alfalfa), chacra, **tenencia**
+  (Propio o Arrendado), hectáreas y fecha de siembra.
+- **Costos por cultivo**: semilla, fertilizantes, agroquímicos, labores y
+  combustible, cosecha / confección, flete y acondicionamiento, y otros. Se
+  cargan **en USD por hectárea** (lo normal) o **en USD en total** para toda la
+  siembra: el casillero "Cargo los costos" lo elige. Abajo del formulario
+  aparece el costo total y por hectárea mientras escribís.
+- **Arrendamiento** (solo si la tenencia es Arrendado), siempre **por hectárea y
+  por año**, pagado en: **$ por ha** (se pide la cotización del dólar, que viene
+  del Dashboard y queda guardada en esa siembra), **USD por ha** o **kg de soja
+  por ha** (se pide el precio de la soja en USD/tn). Todo se pasa a USD para
+  sumarlo a los costos.
+- **Praderas** (raigrás, festuca, trébol, alfalfa): aparece el cuadrito **Años
+  estimados de duración** (propone 1, 4, 3 y 4 años; se puede cambiar). El costo
+  de implantación (semilla, fertilizantes, etc.) se reparte en esos años y el
+  arrendamiento se paga entero cada año. En la cosecha de una pradera se carga el
+  **ingreso de un año**, así el margen es por año.
+- **Registrar cosecha o ingreso** (paso 2): en la lista, el botón de la siembra
+  pide fecha de cosecha, kg, precio USD/tn y gastos de venta % (granos), o el
+  ingreso anual (praderas). Calcula ingreso, rinde (kg/ha), margen, margen por
+  hectárea y costo por tonelada.
+- **Costos y margen por cultivo**: una fila por cultivo (las praderas dicen
+  "por año") con cada costo, el costo total y por hectárea, ingreso y margen;
+  filtra por campaña y por tenencia, y muestra las hectáreas propias y
+  arrendadas. El margen cuenta solo las siembras que ya tienen cosecha.
+- Cada siembra es un documento de la colección `agricultura`. Las siembras que
+  se cargaron antes de existir el selector (si las hubiera) se leen como costos
+  en total y arrendamiento en USD por ha, sin cambiar sus números.
+
 **Campo**:
 - **Lluvias**: carga diaria de mm, con grilla mensual (días × meses)
   calculada sola, filtrable por año.
@@ -223,7 +266,7 @@ Con esto ya está todo lo que tenía la planilla Excel, ahora como app.
 La primera vez que abrís la app en un aparato, te pide el nombre — lo
 guarda ahí (en ese navegador) y no lo vuelve a pedir. Ese nombre queda
 guardado en cada Ingreso, Egreso, Pesada, movimiento de Existencias, Lote,
-Lluvia, Labor y Apunte que cargues, con un color propio (el mismo nombre
+Lluvia, Labor, Siembra y Apunte que cargues, con un color propio (el mismo nombre
 siempre tiene el mismo color, sin que haga falta configurar nada). Arriba a
 la derecha hay una pastilla con tu nombre y un link "cambiar" por si te
 equivocaste o varias personas comparten el mismo aparato.
@@ -328,6 +371,8 @@ js/facturaScanner.js                — escáner de factura por foto/QR de AFIP 
 js/usuario.js                         — quién sos, color por persona, insignia en las tablas
 js/existencias.js                — vista de Existencias (stock, DICOSE y traslados, hectáreas, carga animal)
 js/lotes.js                        — vista de Lotes de Ganado (compra-venta, márgenes)
+js/agricultura.js                    — vista de Agricultura (siembras, costos, cosecha, margen por cultivo)
+js/exportar.js                         — "Descargar Excel" de todas las pestañas (arma el .xlsx)
 js/trazabilidad.js                   — vista de Trazabilidad (registro por caravana, DICOSE, traslados)
 js/lluvias.js                        — vista de Lluvias (con grilla mensual)
 js/labores.js                          — vista de Labores (con resumen por tipo)
