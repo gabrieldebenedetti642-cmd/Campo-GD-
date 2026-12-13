@@ -126,21 +126,28 @@ la cotización para poder comparar.
      de "Mis DICOSE" (o se escribe) y después se completa solo en Trazabilidad
      cuando elegís ese lote.
   2. Cuando lo vendés (meses o un año después), en la lista tocás **"Registrar
-     venta"** en ese lote y cargás fecha, **DICOSE de donde sale**, kg totales,
-     precio por kg y **comisión %** de la venta. No hay que volver a escribir
-     la compra.
+     venta"** en ese lote y cargás fecha, **DICOSE de donde sale**, **cabezas
+     vendidas**, kg totales, precio por kg y **comisión %** de la venta. No hay
+     que volver a escribir la compra. Las cabezas vendidas vienen con las
+     compradas; si se murió alguna del lote, se baja el número (por ejemplo,
+     22 comprados y 1 muerto: se venden 21). Ese número es el que sale de
+     Existencias y el que se usa para la venta por cabeza, el GDP y los kg
+     promedio de venta del Dashboard.
 
   **Existencias se carga solo.** Al guardar la compra se crea la Entrada
   (motivo Compra) en el DICOSE de la compra, y al registrar la venta se crea
-  la Salida (motivo Venta) en el DICOSE de donde sale; la cantidad y la
-  categoría son las del lote. Esos movimientos quedan marcados "Lote X ·
+  la Salida (motivo Venta) en el DICOSE de donde sale; la categoría es la del
+  lote y la cantidad es la de la compra (en la Entrada) o las cabezas vendidas
+  (en la Salida). Esos movimientos quedan marcados "Lote X ·
   automático" y atados al lote: si corregís la compra o la venta se corrigen
   también, "Quitar venta" saca la salida y "Borrar" el lote borra sus
   movimientos. En Existencias no se editan (se corrigen desde el lote); sí se
   pueden borrar, con un aviso. Con un solo DICOSE en "Mis DICOSE", viene
-  completo. Los lotes cargados antes de este cambio no crean nada solos (su
-  compra ya se había cargado a mano en Existencias); la venta que registres de
-  ahora en adelante sí descuenta.
+  completo. Los lotes cargados antes de este cambio no crean la compra solos
+  (ya se había cargado a mano en Existencias). Si una venta vieja nunca bajó de
+  Existencias, al tocar "Editar venta" y guardar la app **pregunta** si
+  descontarla ahora (si ya la cargaste a mano, se toca Cancelar y no se duplica);
+  la venta que registres de ahora en adelante descuenta sola.
   Mientras escribís la venta ves en vivo el ingreso, el margen y el GDP.
   La **comisión** (intermediario: 2 %, 3 %, etc.) se **suma al costo** en la
   compra y se **resta al ingreso** en la venta, así el margen es el real. El
@@ -149,9 +156,10 @@ la cotización para poder comparar.
   sobre el flete.
   Fórmulas: costo = kg compra × precio × (1 + comisión%) + flete · ingreso =
   kg venta × precio × (1 − comisión%) · margen = ingreso − costo · compra
-  por cabeza = costo ÷ cabezas · venta por cabeza = ingreso ÷ cabezas ·
-  margen por cabeza = margen ÷ cabezas · GDP = (kg venta − kg compra) ÷
-  cabezas ÷ días.
+  por cabeza = costo ÷ cabezas compradas · venta por cabeza = ingreso ÷
+  cabezas vendidas · margen por cabeza = margen ÷ cabezas compradas (el costo
+  de la que se murió ya está dentro del margen) · GDP = (kg venta ÷ cabezas
+  vendidas − kg compra ÷ cabezas compradas) ÷ días.
   Cálculo automático de costo, ingreso, margen, días en el campo, GDP, precio
   por cabeza de compra y de venta y margen por cabeza; "Editar compra", "Editar venta" y "Quitar venta" (vuelve a
   "En campo") para corregir. Los precios del panel Comercialización del
