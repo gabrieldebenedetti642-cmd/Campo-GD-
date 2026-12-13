@@ -2,6 +2,12 @@ import { addDocTo, updateDocIn, deleteDocFrom, listenTo, listenSetting } from ".
 import { fmtDate, todayISO, el, toast, confirmar, CATEGORIAS_HACIENDA, daysBetween } from "./utils.js";
 import { getUsuarioActual, usuarioBadge } from "./usuario.js";
 
+// Logo de Campo GD (el trigo con el círculo dorado, el ícono de la app): va en la cabecera de la ficha del lote,
+// en pantalla y en la imagen / el PDF. Se carga de entrada para que ya esté listo cuando se toca "Descargar".
+const LOGO_URL = new URL("../icon-192.png", import.meta.url).href;
+const LOGO = new Image();
+LOGO.src = LOGO_URL;
+
 // Un lote se carga en DOS pasos sobre el mismo registro:
 //   1) El día que se compra: ID, categoría, cantidad, moneda, fecha, kg y precio de compra.
 //   2) Cuando se vende (meses después): fecha, kg totales y precio de venta, desde el
@@ -630,9 +636,29 @@ function fichaCanvas(d) {
   // cabecera
   ctx.fillStyle = VERDE;
   ctx.fillRect(0, 0, W, HEAD);
-  texto("CAMPO GD · GESTIÓN", PAD, 30, "700 12px " + FONT, "#E8C55C");
-  texto(cortar(d.titulo, "800 34px " + FONT, W - PAD * 2 - 170), PAD, 66, "800 34px " + FONT, "#FFFFFF");
-  texto(d.sub, PAD, 86, "500 14px " + FONT, "#C9D6CC");
+  // logo a la izquierda (si por algo no cargó, la ficha sale igual, sin el logo)
+  const logoOk = LOGO.complete && LOGO.naturalWidth > 0;
+  const LOGO_T = 76;
+  const tx = logoOk ? PAD + LOGO_T + 16 : PAD;
+  if (logoOk) {
+    const ly = (HEAD - LOGO_T) / 2, lr = 16;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(PAD + lr, ly);
+    ctx.arcTo(PAD + LOGO_T, ly, PAD + LOGO_T, ly + LOGO_T, lr);
+    ctx.arcTo(PAD + LOGO_T, ly + LOGO_T, PAD, ly + LOGO_T, lr);
+    ctx.arcTo(PAD, ly + LOGO_T, PAD, ly, lr);
+    ctx.arcTo(PAD, ly, PAD + LOGO_T, ly, lr);
+    ctx.closePath();
+    ctx.clip();
+    // se recorta el margen del ícono (412 de sus 512 px) para que el trigo y el círculo llenen el cuadrito
+    const k = LOGO.naturalWidth / 512;
+    ctx.drawImage(LOGO, 50 * k, 30 * k, 412 * k, 412 * k, PAD, ly, LOGO_T, LOGO_T);
+    ctx.restore();
+  }
+  texto("CAMPO GD · GESTIÓN", tx, 30, "700 12px " + FONT, "#E8C55C");
+  texto(cortar(d.titulo, "800 34px " + FONT, W - tx - PAD - 170), tx, 66, "800 34px " + FONT, "#FFFFFF");
+  texto(d.sub, tx, 86, "500 14px " + FONT, "#C9D6CC");
   const estado = d.estado.toUpperCase();
   const ew = ancho(estado, "800 13px " + FONT) + 28;
   rect(W - PAD - ew, 34, ew, 30, 15, d.vendido ? DORADO : "#2E7D32");
@@ -779,7 +805,8 @@ function verLote(it) {
 
   const ficha = el("div", { class: "lf-ficha", id: "lote-ficha" }, [
     el("div", { class: "lf-head" }, [
-      el("div", {}, [el("div", { class: "lf-marca" }, "Campo GD · Gestión"), el("h2", { class: "lf-titulo" }, d.titulo), el("div", { class: "lf-sub" }, d.sub)]),
+      el("div", { class: "lf-logo", role: "img", "aria-label": "Campo GD" }),
+      el("div", { class: "lf-head-txt" }, [el("div", { class: "lf-marca" }, "Campo GD · Gestión"), el("h2", { class: "lf-titulo" }, d.titulo), el("div", { class: "lf-sub" }, d.sub)]),
       el("span", { class: "badge " + (d.vendido ? "ars" : "usd"), id: "lf-estado" }, d.estado),
     ]),
     el("div", { class: "lf-grid" }, [
