@@ -7,6 +7,8 @@ import { renderLluvias, unmountLluvias } from "./lluvias.js";
 import { renderLabores, unmountLabores } from "./labores.js";
 import { renderLotes, unmountLotes } from "./lotes.js";
 import { renderTrazabilidad, unmountTrazabilidad } from "./trazabilidad.js";
+import { renderAgricultura, unmountAgricultura } from "./agricultura.js";
+import { agregarBotonExcel } from "./exportar.js";
 import { renderApuntes, unmountApuntes } from "./apuntes.js";
 import { renderFlujoCaja, unmountFlujoCaja } from "./flujocaja.js";
 import { renderPresupuesto, unmountPresupuesto } from "./presupuesto.js";
@@ -26,6 +28,7 @@ const views = {
   existencias: { render: renderExistencias, unmount: unmountExistencias, label: "Existencias" },
   lotes: { render: renderLotes, unmount: unmountLotes, label: "Lotes de Ganado" },
   trazabilidad: { render: renderTrazabilidad, unmount: unmountTrazabilidad, label: "Trazabilidad" },
+  agricultura: { render: renderAgricultura, unmount: unmountAgricultura, label: "Agricultura" },
   lluvias: { render: renderLluvias, unmount: unmountLluvias, label: "Lluvias" },
   labores: { render: renderLabores, unmount: unmountLabores, label: "Labores" },
   apuntes: { render: renderApuntes, unmount: unmountApuntes, label: "Apuntes" },
@@ -35,6 +38,7 @@ const GRUPOS_NAV = [
   { label: "", keys: ["dashboard"] },
   { label: "Contabilidad", keys: ["ingresos", "egresos", "flujocaja", "presupuesto", "escenarios"] },
   { label: "Hacienda y campo", keys: ["pesadas", "existencias", "lotes", "trazabilidad"] },
+  { label: "Agricultura", keys: ["agricultura"] },
   { label: "Campo", keys: ["lluvias", "labores", "apuntes"] },
 ];
 
@@ -72,6 +76,9 @@ const FLUJO = {
   trazabilidad: { tipo: "mixto",
     carga: "Las caravanas (archivo del lector, Excel o pegadas) y los traslados, ventas y muertes de cada animal.",
     recibe: "El peso de cada caravana (de Pesadas), los datos del lote (de Lotes de Ganado) y la comparación con Existencias. Una muerte cargada en Existencias con caravana también da de baja el animal acá." },
+  agricultura: { tipo: "manual",
+    carga: "Cada siembra (cultivo, chacra, hectáreas, costos y si el campo es propio o arrendado) y, cuando cosechás, los kg y el precio.",
+    alimenta: "Nada por ahora: es un registro aparte. Las facturas de venta de granos y los gastos de insumos se cargan en Ingresos y Egresos." },
   lluvias: { tipo: "manual", carga: "Los milímetros de cada lluvia.", alimenta: "Nada: es un registro aparte." },
   labores: { tipo: "manual", carga: "Las labores que hacés.", alimenta: "Nada: es un registro aparte." },
   apuntes: { tipo: "manual", carga: "Lo que quieras anotar.", alimenta: "Nada: es un registro aparte." },
@@ -111,6 +118,8 @@ function switchTo(name) {
   document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   const container = document.getElementById("view-container");
   views[name].render(container);
+  // "Descargar Excel" arriba a la derecha (Trazabilidad ya tiene el suyo, con la lista filtrada y el historial)
+  if (name !== "trazabilidad") agregarBotonExcel(container, views[name].label);
   // el cartel va justo debajo del título de la pestaña
   const cartel = cartelFlujo(name);
   if (cartel) {
