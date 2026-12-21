@@ -29,6 +29,16 @@ texto para que Excel no les cambie los dígitos. Funciona sin conexión y sin
 librerías externas (lo arma `js/exportar.js`). Trazabilidad conserva su propio
 botón "Descargar Excel (lista filtrada)" con la hoja de Historial.
 
+**Copia de seguridad**: al pie de la app (abajo de todo, en cualquier pestaña) hay
+dos botones que bajan **toda la base**, de todos los campos, no solo lo que se ve
+en una pestaña. **Copia de seguridad** baja un archivo `.json` con todo (sirve para
+guardarlo o para pasárselo a quien ajusta el software); **Todos los datos en Excel**
+baja un `.xlsx` con una hoja por tabla (más "Resumen" con la cantidad de registros y
+"Ajustes"). Solo lee: no modifica nada. Si no hay conexión, avisa en rojo que la
+copia tiene únicamente lo guardado en ese aparato. Las tablas que entran están en
+`COLECCIONES` de `js/respaldo.js`: si se agrega una colección nueva a la app, hay que
+sumarla ahí.
+
 **Varios campos**: al entrar, la app pregunta **con qué campo vas a trabajar**.
 Cada campo tiene sus propios números (ingresos, egresos, hacienda, lluvias,
 lotes, presupuesto, etc.), separados de los de los otros. Desde esa misma
@@ -383,6 +393,7 @@ js/existencias.js                — vista de Existencias (stock, DICOSE y trasl
 js/lotes.js                        — vista de Lotes de Ganado (compra-venta, márgenes)
 js/agricultura.js                    — vista de Agricultura (siembras, costos, cosecha, margen por cultivo)
 js/exportar.js                         — "Descargar Excel" de todas las pestañas (arma el .xlsx)
+js/respaldo.js                       — copia de seguridad de toda la base (.json y Excel), botones al pie
 js/trazabilidad.js                   — vista de Trazabilidad (registro por caravana, DICOSE, traslados)
 js/lluvias.js                        — vista de Lluvias (con grilla mensual)
 js/labores.js                          — vista de Labores (con resumen por tipo)
