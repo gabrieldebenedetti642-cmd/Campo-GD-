@@ -12,10 +12,11 @@ export function getTema() {
 const esOscuro = () => document.documentElement.getAttribute("data-tema") === "oscuro";
 
 // ---- Gráficos (Chart.js): texto y líneas claros, y verdes/dorados más vivos para que se vean sobre fondo oscuro ----
+// (los dorados conservan la misma diferencia entre sí que en modo día, para que se distingan las series)
 const A_OSCURO = {
-  "#1b5e20": "#5FB36A", "#2e7d32": "#7CC47F", "#8a6d1d": "#D9B44A", "#c9a227": "#E0B93A",
-  "#b3261e": "#F0766B", "#5c7f67": "#8FB89A", "#9e7b1e": "#CDA43A", "#405c48": "#7FA38A",
-  "#b08b2a": "#D6AE4D", "#6d4c41": "#A98274",
+  "#1b5e20": "#5FB36A", "#2e7d32": "#7CC47F", "#8a6d1d": "#A47C1F", "#c9a227": "#E0B93A",
+  "#b3261e": "#F0766B", "#5c7f67": "#8FB89A", "#9e7b1e": "#BF9528", "#405c48": "#7FA38A",
+  "#b08b2a": "#D2A730", "#6d4c41": "#A98274",
 };
 function colorGrafico(c) {
   if (Array.isArray(c)) return c.map(colorGrafico);
