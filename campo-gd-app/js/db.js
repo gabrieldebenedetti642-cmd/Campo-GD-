@@ -224,3 +224,42 @@ function listenSettingLocal(key, callback) {
     listenersLocal["settings"] = listenersLocal["settings"].filter((c) => c !== read);
   };
 }
+
+// ------------------------------------------------------------
+// Copia de seguridad: lectura ÚNICA (no se queda escuchando) por nombre completo de colección,
+// o sea con el prefijo del campo ya puesto (no usa el campo activo). No modifica nada.
+// Si hay conexión lee la nube; si no, lo que haya guardado en este aparato (y avisa con `origen`).
+// ------------------------------------------------------------
+function plano(v) { // los Timestamp de Firestore pasan a texto; lo demás queda igual
+  if (v === null || typeof v !== "object") return v;
+  if (typeof v.toDate === "function") {
+    try { return v.toDate().toISOString(); } catch { return String(v); }
+  }
+  if (Array.isArray(v)) return v.map(plano);
+  const o = {};
+  for (const k of Object.keys(v)) o[k] = plano(v[k]);
+  return o;
+}
+
+export async function leerColeccionCruda(nombre) {
+  if (await firestoreListo(10000)) {
+    const snap = await withTimeout(fs.getDocs(fs.collection(db, nombre)), 30000);
+    const items = [];
+    snap.forEach((d) => items.push({ id: d.id, ...plano(d.data()) }));
+    return { items, origen: "nube" };
+  }
+  return { items: localGetAll(nombre), origen: "este aparato" };
+}
+
+// Todos los ajustes de todos los campos: { clave: valor }
+export async function leerAjustesCrudos() {
+  if (await firestoreListo(10000)) {
+    const snap = await withTimeout(fs.getDocs(fs.collection(db, "settings")), 30000);
+    const valores = {};
+    snap.forEach((d) => { valores[d.id] = plano(d.data().value); });
+    return { valores, origen: "nube" };
+  }
+  let valores = {};
+  try { valores = JSON.parse(localStorage.getItem("campogd_settings") || "{}"); } catch { /* vacío */ }
+  return { valores, origen: "este aparato" };
+}
