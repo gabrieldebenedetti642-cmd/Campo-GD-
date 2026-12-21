@@ -347,6 +347,12 @@ footer.app-footer {
   color: var(--ink-muted);
   padding: 18px;
 }
+/* copia de seguridad (al pie) */
+.respaldo-bar { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.respaldo-estado { margin: 8px auto 0; max-width: 520px; font-size: 12px; }
+.respaldo-estado:empty { display: none; }
+.respaldo-estado.warn { color: var(--red); }
+@media print { .respaldo-bar, .respaldo-estado { display: none; } }
 
 /* ---------- identificación de usuario ---------- */
 .user-gate {
