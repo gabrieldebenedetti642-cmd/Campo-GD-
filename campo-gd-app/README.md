@@ -39,6 +39,20 @@ copia tiene únicamente lo guardado en ese aparato. Las tablas que entran están
 `COLECCIONES` de `js/respaldo.js`: si se agrega una colección nueva a la app, hay que
 sumarla ahí.
 
+**Modo día / noche**: arriba a la derecha (y en las pantallas de entrada) hay un sol y
+una luna. El sol es el modo de siempre; la luna pasa toda la app a colores oscuros, para
+trabajar de noche o con poca luz. Se recuerda en cada aparato (arranca en día) y al
+imprimir siempre sale en claro. Los colores están como variables al principio de
+`css/style.css` (`:root` para el día, `:root[data-tema="oscuro"]` para la noche); la lógica,
+en `js/tema.js`. Los gráficos del Dashboard, Flujo de Caja y Presupuesto se vuelven a
+dibujar al cambiar.
+
+**Fotos de fondo**: la pantalla de entrada (usuario y campo) usa `assets/fondo-campo.jpg`,
+el Dashboard `assets/fondo-dashboard.jpg` (franja arriba, antes del título) y Agricultura
+`assets/fondo-agricultura.jpg`. Para cambiar una, se reemplaza el archivo por otro con el
+mismo nombre (conviene que pese menos de ~300 KB). El estilo está al final de
+`css/style.css` ("fotos de fondo").
+
 **Varios campos**: al entrar, la app pregunta **con qué campo vas a trabajar**.
 Cada campo tiene sus propios números (ingresos, egresos, hacienda, lluvias,
 lotes, presupuesto, etc.), separados de los de los otros. Desde esa misma
@@ -394,6 +408,7 @@ js/lotes.js                        — vista de Lotes de Ganado (compra-venta, m
 js/agricultura.js                    — vista de Agricultura (siembras, costos, cosecha, margen por cultivo)
 js/exportar.js                         — "Descargar Excel" de todas las pestañas (arma el .xlsx)
 js/respaldo.js                       — copia de seguridad de toda la base (.json y Excel), botones al pie
+js/tema.js                              — modo día / noche (sol y luna) y colores de los gráficos
 js/trazabilidad.js                   — vista de Trazabilidad (registro por caravana, DICOSE, traslados)
 js/lluvias.js                        — vista de Lluvias (con grilla mensual)
 js/labores.js                          — vista de Labores (con resumen por tipo)
