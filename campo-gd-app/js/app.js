@@ -9,6 +9,7 @@ import { renderLotes, unmountLotes } from "./lotes.js";
 import { renderTrazabilidad, unmountTrazabilidad } from "./trazabilidad.js";
 import { renderAgricultura, unmountAgricultura } from "./agricultura.js";
 import { agregarBotonExcel } from "./exportar.js";
+import { agregarBotonesRespaldo } from "./respaldo.js";
 import { renderApuntes, unmountApuntes } from "./apuntes.js";
 import { renderFlujoCaja, unmountFlujoCaja } from "./flujocaja.js";
 import { renderPresupuesto, unmountPresupuesto } from "./presupuesto.js";
@@ -202,6 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
       initSyncPill();
       initUsuarioPill();
       initCampoPill();
+      agregarBotonesRespaldo();
       const startView = (window.location.hash || "#dashboard").slice(1);
       switchTo(views[startView] ? startView : "dashboard");
     });
