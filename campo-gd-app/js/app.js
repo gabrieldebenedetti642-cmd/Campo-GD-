@@ -10,6 +10,7 @@ import { renderTrazabilidad, unmountTrazabilidad } from "./trazabilidad.js";
 import { renderAgricultura, unmountAgricultura } from "./agricultura.js";
 import { agregarBotonExcel } from "./exportar.js";
 import { agregarBotonesRespaldo } from "./respaldo.js";
+import { initTema } from "./tema.js";
 import { renderApuntes, unmountApuntes } from "./apuntes.js";
 import { renderFlujoCaja, unmountFlujoCaja } from "./flujocaja.js";
 import { renderPresupuesto, unmountPresupuesto } from "./presupuesto.js";
@@ -118,6 +119,7 @@ function switchTo(name) {
   if (current && views[current]) views[current].unmount && views[current].unmount();
   document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   const container = document.getElementById("view-container");
+  container.dataset.vista = name; // para estilos propios de cada pestaña (la foto del Dashboard)
   views[name].render(container);
   // "Descargar Excel" arriba a la derecha (Trazabilidad ya tiene el suyo, con la lista filtrada y el historial)
   if (name !== "trazabilidad") agregarBotonExcel(container, views[name].label);
@@ -195,7 +197,17 @@ function initCampoPill() {
   buildCampoPill(small);
 }
 
+// Al cambiar entre sol y luna, las pestañas con gráficos se vuelven a dibujar con los colores nuevos
+// (las demás cambian solas, no hace falta tocarlas: así no se pierde nada de lo que se esté escribiendo).
+document.addEventListener("campogd:tema", () => {
+  if (!["dashboard", "flujocaja", "presupuesto"].includes(current)) return;
+  const y = window.scrollY;
+  switchTo(current);
+  window.scrollTo(0, y);
+});
+
 document.addEventListener("DOMContentLoaded", () => {
+  initTema(); // el sol y la luna también en las pantallas de entrada
   // primero quién sos, después con qué campo vas a trabajar
   ensureUsuario(() => {
     ensureCampo(() => {
@@ -204,6 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
       initUsuarioPill();
       initCampoPill();
       agregarBotonesRespaldo();
+      initTema();
       const startView = (window.location.hash || "#dashboard").slice(1);
       switchTo(views[startView] ? startView : "dashboard");
     });
