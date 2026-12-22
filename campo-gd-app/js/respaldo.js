@@ -13,7 +13,7 @@ const COLECCIONES = [
   ["pesadas", "Pesadas"], ["ingresos", "Ingresos"], ["egresos", "Egresos"], ["agricultura", "Agricultura"],
   ["labores", "Labores"], ["lluvias", "Lluvias"], ["apuntes", "Apuntes"],
 ];
-const AJUSTES_GLOBALES = ["campos", "cotizacion_usd"]; // lo que es de todos los campos (sin prefijo)
+const AJUSTES_GLOBALES = ["campos", "cotizacion_usd", "titulares"]; // lo que es de todos los campos (sin prefijo)
 const LS_CACHE_CAMPOS = "campogd_campos_cache";
 
 const listaValida = (v) => Array.isArray(v) && v.length > 0 && v.every((c) => c && typeof c.nombre === "string" && typeof c.id === "string");
@@ -104,7 +104,9 @@ export function hojasDeCopia(copia) {
     });
   });
   const filasAj = [];
-  Object.keys(copia.ajustesGlobales).forEach((k) => filasAj.push([T("(todos los campos)"), T(k), celda(JSON.stringify(copia.ajustesGlobales[k]))]));
+  // los dibujos de las marcas son imágenes enormes para una celda: en el Excel van marcados, la imagen completa está en el JSON
+  const paraExcel = (k, v) => (k === "titulares" && Array.isArray(v) ? v.map((t) => ({ ...t, marcaImg: t.marcaImg ? "(imagen: está en la copia JSON)" : "" })) : v);
+  Object.keys(copia.ajustesGlobales).forEach((k) => filasAj.push([T("(todos los campos)"), T(k), celda(JSON.stringify(paraExcel(k, copia.ajustesGlobales[k])))]));
   copia.campos.forEach((c) => Object.keys(c.ajustes).forEach((k) => filasAj.push([T(c.nombre), T(k), celda(JSON.stringify(c.ajustes[k]))])));
   if (filasAj.length) hojas.push({ nombre: "Ajustes", filas: [[T("Campo"), T("Ajuste"), T("Valor")], ...filasAj] });
   return hojas;
