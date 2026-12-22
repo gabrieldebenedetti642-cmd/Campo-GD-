@@ -91,14 +91,21 @@ export function ensureCampo(onReady) {
     });
   }
 
+  // Devuelve true si quedó guardada. Si no se pudo (por ejemplo, sin señal), la lista vuelve a como estaba.
   async function guardarLista(nueva) {
+    const anterior = lista;
     lista = nueva;
     guardar(localStorage, LS_CACHE, lista);
     renderLista();
     try {
       await setSetting("campos", lista);
+      return true;
     } catch (err) {
+      lista = anterior;
+      guardar(localStorage, LS_CACHE, lista);
+      renderLista();
       estadoEl.textContent = "No se pudo guardar la lista de campos: " + err.message;
+      return false;
     }
   }
 
@@ -121,7 +128,7 @@ export function ensureCampo(onReady) {
     }
     const campo = { id: nuevoId(), nombre };
     // se guarda la lista completa (incluido el primer campo) y se entra al nuevo
-    await guardarLista([...lista, campo]);
+    if (!(await guardarLista([...lista, campo]))) return;
     entrar(campo);
   }
   agregarBtn.addEventListener("click", agregar);
