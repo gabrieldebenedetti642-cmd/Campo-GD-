@@ -12,7 +12,7 @@ export function setCampoActivo(id) {
   prefijo = id ? `c-${id}-` : "";
 }
 // Lo que es de todos los campos por igual (no lleva prefijo): la lista de campos y el dólar.
-const SETTINGS_GLOBALES = new Set(["campos", "cotizacion_usd"]);
+const SETTINGS_GLOBALES = new Set(["campos", "cotizacion_usd", "titulares"]);
 const nomColeccion = (c) => prefijo + c;
 const nomSetting = (k) => (SETTINGS_GLOBALES.has(k) ? k : prefijo + k);
 
