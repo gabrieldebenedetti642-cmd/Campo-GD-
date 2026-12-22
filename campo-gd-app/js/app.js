@@ -16,7 +16,8 @@ import { renderApuntes, unmountApuntes } from "./apuntes.js";
 import { renderFlujoCaja, unmountFlujoCaja } from "./flujocaja.js";
 import { renderPresupuesto, unmountPresupuesto } from "./presupuesto.js";
 import { renderEscenarios, unmountEscenarios } from "./escenarios.js";
-import { modoLocal, estaConectado } from "./db.js";
+import { modoLocal, ESTRICTO, estaConectado, hayConexion } from "./db.js";
+import { toast, el } from "./utils.js";
 import { ensureUsuario, buildUsuarioPill } from "./usuario.js";
 import { ensureCampo, buildCampoPill } from "./campo.js";
 
@@ -173,14 +174,73 @@ function initSyncPill() {
     return;
   }
   label.textContent = "Conectando…";
-  estaConectado().then((ok) => {
+  if (!ESTRICTO) {
+    estaConectado().then((ok) => {
+      if (ok) {
+        label.textContent = "Sincronizado";
+      } else {
+        dot.classList.add("err");
+        label.textContent = "Sin conexión (guardando local)";
+      }
+    });
+    return;
+  }
+  initSenal(dot, label);
+}
+
+// Sin señal no se puede cargar ni cambiar nada (todo lo que se guarda tiene que llegar a la nube):
+// se mira lo que ya estaba en pantalla, y un cartel rojo avisa. Se vuelve a comprobar solo.
+function initSenal(dot, label) {
+  let banner = null;
+  let intentosFallidos = 0;
+
+  function mostrarBanner() {
+    if (banner) return;
+    const msg = el("span", { class: "sin-senal-msg" }, [
+      el("strong", {}, "Sin señal. "),
+      "Podés mirar lo que ya estaba cargado, pero no se puede cargar ni cambiar nada hasta que vuelva la conexión.",
+    ]);
+    const btn = el("button", { class: "sin-senal-btn", type: "button", id: "sin-senal-btn" }, "Reintentar");
+    btn.addEventListener("click", async () => {
+      if (btn.dataset.recargar === "1") { window.location.reload(); return; }
+      btn.disabled = true;
+      btn.textContent = "Probando…";
+      const ok = await hayConexion({ maxEdad: 0 });
+      btn.disabled = false;
+      if (ok) return; // el cartel se va solo
+      intentosFallidos += 1;
+      toast("Todavía no hay conexión.", true);
+      if (intentosFallidos >= 2) { btn.dataset.recargar = "1"; btn.textContent = "Recargar la app"; } else btn.textContent = "Reintentar";
+    });
+    banner = el("div", { class: "sin-senal", id: "sin-senal", role: "alert" }, [msg, btn]);
+    const topbar = document.querySelector(".topbar");
+    if (topbar && topbar.parentElement) topbar.insertAdjacentElement("afterend", banner);
+    else document.body.prepend(banner);
+  }
+
+  let hayOk = false;
+  function pintar(ok) {
+    hayOk = ok;
+    dot.classList.toggle("err", !ok);
+    label.textContent = ok ? "Sincronizado" : "Sin conexión: no se puede cargar";
+    document.body.classList.toggle("sin-red", !ok);
     if (ok) {
-      label.textContent = "Sincronizado";
+      intentosFallidos = 0;
+      if (banner) { banner.remove(); banner = null; }
     } else {
-      dot.classList.add("err");
-      label.textContent = "Sin conexión (guardando local)";
+      mostrarBanner();
     }
-  });
+  }
+
+  window.addEventListener("campogd:conexion", (e) => pintar(!!(e.detail && e.detail.ok)));
+  // si una pantalla intentó guardar sin señal, se avisa con un cartelito (aunque esa pantalla no lo atrape)
+  window.addEventListener("campogd:sin-conexion", (e) => toast((e.detail && e.detail.mensaje) || "Sin conexión: no se guardó nada.", true));
+  window.addEventListener("online", () => hayConexion({ maxEdad: 0 }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) hayConexion({ maxEdad: 5000 }); });
+  // con señal se comprueba cada ~45 s (es una lectura mínima); sin señal, cada 5 s, para que el cartel se vaya apenas vuelva
+  setInterval(() => { if (!document.hidden) hayConexion({ maxEdad: hayOk ? 45000 : 0 }); }, 5000);
+
+  hayConexion({ maxEdad: 0 }).then(pintar);
 }
 
 function initUsuarioPill() {
