@@ -251,6 +251,18 @@ puede cambiar a otra o a "Todas".
   Los precios y márgenes siguen en Lotes de Ganado; acá solo va la identificación.
   Cada animal es un documento de la colección `animales`; la lista de DICOSE se
   guarda como ajuste de cada campo.
+- **Datos de guía**: los datos de cada titular (nombre, RUT si tiene, N° DICOSE,
+  paraje / ubicación, N° de registro de la marca y el dibujo de la marca) para
+  completar la **guía de propiedad y tránsito**. De cada titular se arma la
+  **ficha** como imagen (PNG, 1560 px de ancho), que se baja con "Descargar
+  imagen" o se manda con "Compartir" (en el celular abre el menú de compartir).
+  Con "Agregar otro titular" se suman más; "Editar" y "Borrar" están en la lista. El
+  dibujo de la marca se saca con la cámara o se elige de la galería (se achica solo
+  a 600 px). Es un registro **aparte**: no alimenta ninguna otra pestaña. Los
+  titulares son los mismos para todos los campos (ajuste `titulares`, sin prefijo
+  de campo) y entran en la copia de seguridad (en el Excel de la copia, el dibujo
+  figura como "imagen: está en la copia JSON"; la imagen completa está en el JSON).
+  La ficha se dibuja en `js/guia.js` con el mismo formato en todos los casos.
 
 **Agricultura** (grupo propio en la barra de arriba):
 - **Registrar siembra** (paso 1): campaña (se propone sola según la fecha: de
@@ -410,6 +422,7 @@ js/exportar.js                         — "Descargar Excel" de todas las pesta�
 js/respaldo.js                       — copia de seguridad de toda la base (.json y Excel), botones al pie
 js/tema.js                              — modo día / noche (sol y luna) y colores de los gráficos
 js/trazabilidad.js                   — vista de Trazabilidad (registro por caravana, DICOSE, traslados)
+js/guia.js                              — vista de Datos de guía (titulares y ficha como imagen)
 js/lluvias.js                        — vista de Lluvias (con grilla mensual)
 js/labores.js                          — vista de Labores (con resumen por tipo)
 js/apuntes.js                            — vista de Apuntes (mantenimiento)
