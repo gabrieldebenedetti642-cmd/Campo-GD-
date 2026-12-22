@@ -7,6 +7,7 @@ import { renderLluvias, unmountLluvias } from "./lluvias.js";
 import { renderLabores, unmountLabores } from "./labores.js";
 import { renderLotes, unmountLotes } from "./lotes.js";
 import { renderTrazabilidad, unmountTrazabilidad } from "./trazabilidad.js";
+import { renderGuia, unmountGuia } from "./guia.js";
 import { renderAgricultura, unmountAgricultura } from "./agricultura.js";
 import { agregarBotonExcel } from "./exportar.js";
 import { agregarBotonesRespaldo } from "./respaldo.js";
@@ -30,6 +31,7 @@ const views = {
   existencias: { render: renderExistencias, unmount: unmountExistencias, label: "Existencias" },
   lotes: { render: renderLotes, unmount: unmountLotes, label: "Lotes de Ganado" },
   trazabilidad: { render: renderTrazabilidad, unmount: unmountTrazabilidad, label: "Trazabilidad" },
+  guia: { render: renderGuia, unmount: unmountGuia, label: "Datos de guía" },
   agricultura: { render: renderAgricultura, unmount: unmountAgricultura, label: "Agricultura" },
   lluvias: { render: renderLluvias, unmount: unmountLluvias, label: "Lluvias" },
   labores: { render: renderLabores, unmount: unmountLabores, label: "Labores" },
@@ -39,7 +41,7 @@ const views = {
 const GRUPOS_NAV = [
   { label: "", keys: ["dashboard"] },
   { label: "Contabilidad", keys: ["ingresos", "egresos", "flujocaja", "presupuesto", "escenarios"] },
-  { label: "Hacienda y campo", keys: ["pesadas", "existencias", "lotes", "trazabilidad"] },
+  { label: "Hacienda y campo", keys: ["pesadas", "existencias", "lotes", "trazabilidad", "guia"] },
   { label: "Agricultura", keys: ["agricultura"] },
   { label: "Campo", keys: ["lluvias", "labores", "apuntes"] },
 ];
@@ -78,6 +80,9 @@ const FLUJO = {
   trazabilidad: { tipo: "mixto",
     carga: "Las caravanas (archivo del lector, Excel o pegadas) y los traslados, ventas y muertes de cada animal.",
     recibe: "El peso de cada caravana (de Pesadas), los datos del lote (de Lotes de Ganado) y la comparación con Existencias. Una muerte cargada en Existencias con caravana también da de baja el animal acá." },
+  guia: { tipo: "manual",
+    carga: "Los datos de cada titular (nombre, DICOSE, paraje y marca) para armar la ficha de la guía de propiedad y tránsito.",
+    alimenta: "Nada: es un registro aparte. De acá bajás la ficha como imagen." },
   agricultura: { tipo: "manual",
     carga: "Cada siembra (cultivo, chacra, hectáreas, costos y si el campo es propio o arrendado) y, cuando cosechás, los kg y el precio.",
     alimenta: "El bloque Agricultura del Dashboard. Es un registro aparte: las facturas de venta de granos y los gastos de insumos se cargan en Ingresos y Egresos." },
