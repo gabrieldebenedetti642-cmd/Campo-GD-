@@ -944,3 +944,11 @@ tr.agri-total td { font-weight: 700; background: var(--surface-4); border-top: 2
   }
   .tema-toggle { display: none; }
 }
+
+/* ---------- Datos de guía ---------- */
+.gu-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.entry-form .gu-acciones { margin: 0; }
+.gu-canvas { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.gu-marca-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gu-marca-prev { width: 56px; height: 56px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.gu-file { display: none; }
