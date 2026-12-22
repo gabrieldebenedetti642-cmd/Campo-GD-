@@ -35,9 +35,22 @@ en una pestaña. **Copia de seguridad** baja un archivo `.json` con todo (sirve 
 guardarlo o para pasárselo a quien ajusta el software); **Todos los datos en Excel**
 baja un `.xlsx` con una hoja por tabla (más "Resumen" con la cantidad de registros y
 "Ajustes"). Solo lee: no modifica nada. Si no hay conexión, avisa en rojo que la
-copia tiene únicamente lo guardado en ese aparato. Las tablas que entran están en
+copia tiene únicamente lo guardado en ese aparato (en la versión en internet, sin
+conexión directamente no arma copias). Las tablas que entran están en
 `COLECCIONES` de `js/respaldo.js`: si se agrega una colección nueva a la app, hay que
 sumarla ahí.
+
+**Restaurar copia**: el tercer botón del pie vuelve a cargar los datos desde un archivo
+`.json` de copia de seguridad. Antes de escribir nada compara la copia con lo que hay hoy
+y muestra una tabla por campo y tabla (en la copia / ya están iguales / faltan /
+cambiados). **Nunca borra nada.** Tiene dos modos: *Solo agregar lo que falta*
+(recomendado: no toca nada de lo ya cargado) y *Agregar lo que falta y volver al estado
+de la copia lo que cambió* (reemplaza lo que hoy es distinto; antes baja sola una copia
+de lo de hoy, `..._antes-de-restaurar_...json`, y pide confirmar). La lista de campos se
+completa con los campos de la copia que falten, nunca se reemplaza. Se escribe en tandas
+y se puede repetir sin duplicar (cada registro se escribe con su mismo id). Requiere
+conexión. La lógica está en `js/respaldo.js` (`validarCopia`, `planificarRestauracion`,
+`operacionesDe`) y la escritura en `js/db.js` (`escribirCrudo`).
 
 **Modo día / noche**: arriba a la derecha (y en las pantallas de entrada) hay un sol y
 una luna. El sol es el modo de siempre; la luna pasa toda la app a colores oscuros, para
@@ -323,10 +336,27 @@ acceso.
 
 ## Si no hay señal
 
-La app nunca se cuelga esperando a Firebase: si no hay conexión (por ejemplo
-en el campo sin señal), sigue funcionando guardando en este aparato, y la
-pastilla de arriba avisa "Sin conexión (guardando local)". Apenas vuelva a
-haber señal, la próxima vez que entres a una hoja se conecta sola.
+La app nunca se cuelga esperando a Firebase, pero **sin conexión no deja cargar ni
+cambiar nada**: todo lo que se guarda tiene que llegar a la nube (antes se guardaba
+solo en el aparato y esos datos nunca llegaban a los demás). Qué pasa sin señal:
+
+- Aparece un cartel rojo arriba ("Sin señal. Podés mirar lo que ya estaba cargado, pero
+  no se puede cargar ni cambiar nada…") y la pastilla pasa a "Sin conexión: no se puede
+  cargar". Se puede mirar lo que ya estaba en pantalla.
+- Si se intenta guardar, editar o borrar, no se hace nada y sale un aviso. Tampoco se da
+  un guardado por bueno si la señal se corta justo en el medio (no se confirma en 20
+  segundos): el aviso lo dice, para mirar la lista antes de volver a cargarlo.
+- La conexión se comprueba de verdad (se le pregunta al servidor, no alcanza con que el
+  teléfono diga "online"), cada ~45 segundos con señal (cada 5 sin señal), al volver a la
+  app y al volver la señal. Apenas vuelve, el cartel se va solo y las pantallas se llenan
+  solas. El botón
+  "Reintentar" fuerza la comprobación; si no alcanza, ofrece "Recargar la app".
+- Las copias de seguridad no se pueden armar sin conexión (no saldría una copia vacía
+  o vieja).
+- Se decide en `js/db.js` (`ESTRICTO`). En la compu de desarrollo (`localhost`) sigue el
+  respaldo local para poder probar sin internet; se puede forzar el modo estricto ahí
+  con `localStorage.campogd_estricto = "1"`. En "modo local" (sin Firebase configurado)
+  no cambia nada.
 
 ## Carga ganadera (UG)
 
