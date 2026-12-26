@@ -1,0 +1,45 @@
+# Robot de los precios del INAC: cada 6 horas mira si el INAC publicó un informe nuevo de precios de hacienda
+# y, si cambió, deja los precios en campo-gd-app/datos/precios-inac.json. El botón "Actualizar desde INAC"
+# del Simulador de margen lee ese archivo. Si no puede leer bien el informe, no toca nada y queda en rojo
+# (GitHub avisa por mail). También se puede correr a mano: pestaña Actions > Precios del INAC > Run workflow.
+name: Precios del INAC
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar lector de PDF
+        run: |
+          pip install pypdf
+          sudo apt-get install -y -qq poppler-utils || true
+
+      - name: Leer el informe del INAC
+        run: python3 campo-gd-app/herramientas/leer_precios_inac.py
+
+      - name: Guardar si cambió
+        run: |
+          if [ -n "$(git status --porcelain campo-gd-app/datos)" ]; then
+            git config user.name "robot precios INAC"
+            git config user.email "actions@users.noreply.github.com"
+            git add campo-gd-app/datos/precios-inac.json
+            git commit -m "Precios del INAC: informe nuevo"
+            git pull --rebase origin main
+            git push
+          else
+            echo "Sin cambios en los precios del INAC"
+          fi
