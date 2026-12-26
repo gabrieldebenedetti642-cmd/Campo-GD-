@@ -19,9 +19,13 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import urllib.parse
 import urllib.request
 
-URL = "https://www.inac.uy/innovaportal/file/17275/1/precios-de-hacienda-bovina-y-ovina.pdf"
+PAGINA = "https://www.inac.uy/innovaportal/v/17274/37/innova.bs/precios-de-hacienda-bovinos-y-ovinos"
+URL = "https://www.inac.uy/innovaportal/file/17274/1/precios-de-hacienda-bovina-y-ovina.pdf"
+URL_VIEJA = "https://www.inac.uy/innovaportal/file/17275/1/precios-de-hacienda-bovina-y-ovina.pdf"
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "datos", "precios-inac.json")
 GRUPOS = ("novillo", "vaca", "vaquillona")
 MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
@@ -36,16 +40,41 @@ def sin_acentos(s):
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
 
 
-def bajar_pdf(url=URL):
-    pedido = urllib.request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
-        "Accept": "application/pdf,*/*",
-    })
+def _pedir(url, aceptar):
+    pedido = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": aceptar})
     with urllib.request.urlopen(pedido, timeout=60) as r:
-        datos = r.read()
-    if not datos.startswith(b"%PDF"):
-        raise ErrorLectura("lo que bajó del INAC no es un PDF (empieza con %r)" % datos[:20])
-    return datos
+        return r.read()
+
+
+def buscar_enlace_pdf():
+    """Mira la página de precios del INAC y devuelve el enlace al PDF (el número del archivo ya cambió una vez)."""
+    try:
+        html = _pedir(PAGINA, "text/html,*/*").decode("utf-8", "replace")
+    except (OSError, ValueError):
+        return None
+    m = re.search(r'(?:href|src)=["\']([^"\']*/innovaportal/file/\d+/\d+/precios-de-hacienda-bovina-y-ovina\.pdf)["\']', html)
+    return urllib.parse.urljoin(PAGINA, m.group(1)) if m else None
+
+
+def bajar_pdf():
+    """Baja el PDF: prueba el enlace que figura hoy en la página del INAC y, si falla, las direcciones conocidas."""
+    global URL
+    candidatas = []
+    for u in (buscar_enlace_pdf(), URL, URL_VIEJA):
+        if u and u not in candidatas:
+            candidatas.append(u)
+    errores = []
+    for u in candidatas:
+        try:
+            datos = _pedir(u, "application/pdf,*/*")
+        except (OSError, ValueError) as e:
+            errores.append("%s: %s" % (u, e))
+            continue
+        if datos.startswith(b"%PDF"):
+            URL = u
+            return datos
+        errores.append("%s: no es un PDF" % u)
+    raise ErrorLectura("no pude bajar el PDF (%s)" % "; ".join(errores))
 
 
 def extraer_texto(pdf_bytes):
@@ -222,6 +251,7 @@ def main():
     ap.add_argument("--texto", help="leer este texto ya extraído (pruebas)")
     ap.add_argument("--salida", default=SALIDA, help="dónde dejar el JSON")
     a = ap.parse_args()
+    texto = None
     try:
         if a.texto:
             with open(a.texto, encoding="utf-8") as f:
@@ -232,6 +262,9 @@ def main():
         nuevo = parsear(texto)
     except (ErrorLectura, OSError, ValueError) as e:
         print("ERROR: no se pudo leer el informe del INAC: %s" % e, file=sys.stderr)
+        if texto:
+            print("--- primeras líneas del texto que se leyó (para revisar el formato) ---", file=sys.stderr)
+            print("\n".join(texto.splitlines()[:90]), file=sys.stderr)
         return 1
 
     anterior = None
