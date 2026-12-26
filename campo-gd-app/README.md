@@ -301,8 +301,8 @@ puede cambiar a otra o a "Todas".
   de la ACG (con terneros y reposición) es de suscripción y sus términos prohíben leerla con
   un robot: no se usa. El botón lee `datos/precios-inac.json` (vía raw.githubusercontent.com),
   que deja un robot de GitHub, ver "Robot de los precios del INAC" más abajo. Cada simulación muestra margen
-  por animal (o por vaca), total, por día, por hectárea, margen antes y después de pagar el
-  campo, precio de venta de equilibrio y precio máximo de compra, el desglose de ingresos y
+  por animal (o por vaca), total, por día, por hectárea, margen antes y después de pagar la
+  renta, precio de venta de equilibrio y precio máximo de compra, el desglose de ingresos y
   costos, y una tabla de sensibilidad explicada (precio de venta contra precio de compra; en
   cría, precio del ternero contra porcentaje de destete): casilleros verdes si ganás y rojos
   si perdés, el caso del usuario marcado "TU CASO", y un recuadro "Cómo leerlo con tu caso"
