@@ -1,0 +1,104 @@
+{
+  "detalle": [
+    {
+      "actual": 3.276,
+      "anterior": 3.312,
+      "categoria": "Novillo en pie",
+      "grupo": "novillo",
+      "variacion_pct": -1.1
+    },
+    {
+      "actual": 5.854,
+      "anterior": 5.882,
+      "categoria": "Novillo campo 4ta bza.",
+      "grupo": "novillo",
+      "variacion_pct": -0.5
+    },
+    {
+      "actual": 5.95,
+      "anterior": 5.997,
+      "categoria": "Novillo en 4ta bza.",
+      "grupo": "novillo",
+      "variacion_pct": -0.8
+    },
+    {
+      "actual": 5.94,
+      "anterior": 5.987,
+      "categoria": "Novillo 45 dias a levantar",
+      "grupo": "novillo",
+      "variacion_pct": -0.8
+    },
+    {
+      "actual": 5.829,
+      "anterior": 5.863,
+      "categoria": "Novillo campo 45 dias a levantar",
+      "grupo": "novillo",
+      "variacion_pct": -0.6
+    },
+    {
+      "actual": 2.662,
+      "anterior": 2.673,
+      "categoria": "Vaca en pie",
+      "grupo": "vaca",
+      "variacion_pct": -0.4
+    },
+    {
+      "actual": 5.286,
+      "anterior": 5.335,
+      "categoria": "Vaca en 4ta bza.",
+      "grupo": "vaca",
+      "variacion_pct": -0.9
+    },
+    {
+      "actual": 5.243,
+      "anterior": 5.307,
+      "categoria": "Vaca 45 dias a levantar",
+      "grupo": "vaca",
+      "variacion_pct": -1.2
+    },
+    {
+      "actual": 3.172,
+      "anterior": 3.174,
+      "categoria": "Vaquillona en pie",
+      "grupo": "vaquillona",
+      "variacion_pct": -0.1
+    },
+    {
+      "actual": 5.689,
+      "anterior": 5.698,
+      "categoria": "Vaquillona campo 4ta bza.",
+      "grupo": "vaquillona",
+      "variacion_pct": -0.2
+    },
+    {
+      "actual": 5.828,
+      "anterior": 5.824,
+      "categoria": "Vaquillona en 4ta bza.",
+      "grupo": "vaquillona",
+      "variacion_pct": 0.1
+    },
+    {
+      "actual": 5.79,
+      "anterior": 5.751,
+      "categoria": "Vaquillona 45 dias a levantar",
+      "grupo": "vaquillona",
+      "variacion_pct": 0.7
+    },
+    {
+      "actual": 5.683,
+      "anterior": 5.607,
+      "categoria": "Vaquillona campo 45 dias a levantar",
+      "grupo": "vaquillona",
+      "variacion_pct": 1.4
+    }
+  ],
+  "fuente": "INAC",
+  "informe_al": "2026-12-23",
+  "leido": "2026-12-26T15:09:50Z",
+  "novilloGordo": 5.95,
+  "semana_desde": "2026-12-13",
+  "semana_hasta": "2026-12-19",
+  "url": "https://www.inac.uy/innovaportal/file/17274/1/precios-de-hacienda-bovina-y-ovina.pdf",
+  "vacaGorda": 5.286,
+  "vaquillonaGorda": 5.828
+}
