@@ -124,14 +124,14 @@ def leer_fechas(texto):
         informe_al = _fecha(m.group(1), m.group(2), _anio(m.group(3), None))
     desde = hasta = None
     # 14/12/2026 al 20/12/2026  |  14/12 al 20/12/2026
-    m = re.search(r"semana (?:del )?(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))? (?:al|a|-) (\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})", t)
+    m = re.search(r"semana (?:actual:? )?(?:del )?(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))? (?:al|a|-) (\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})", t)
     if m:
         a2 = _anio(m.group(6), None)
         a1 = _anio(m.group(3), a2)
         desde, hasta = _fecha(m.group(1), m.group(2), a1), _fecha(m.group(4), m.group(5), a2)
     if not hasta:
         # semana del 14 al 20 de diciembre de 2026  |  del 28 de diciembre al 3 de enero de 2027
-        m = re.search(r"semana (?:del )?(\d{1,2})(?: de ([a-z]+))? al (\d{1,2}) de ([a-z]+)(?: de (\d{4}))?", t)
+        m = re.search(r"semana (?:actual:? )?(?:del )?(\d{1,2})(?: de ([a-z]+))? al (\d{1,2}) de ([a-z]+)(?: de (\d{4}))?", t)
         if m and m.group(4) in MESES:
             a2 = int(m.group(5)) if m.group(5) else (informe_al.year if informe_al else None)
             if a2:
@@ -185,6 +185,26 @@ def leer_filas(texto):
     return filas
 
 
+NUM = r"\d{1,2}[.,]\d{2,3}"
+FILA_DIRECTA = re.compile(
+    r"\b(novillo|vaca|vaquillona)\s+((?:campo\s+)?(?:en\s+pie|(?:en\s+)?4ta\s+bza\.?|45\s+dias\s+a\s+levantar))\s+"
+    r"(" + NUM + r")\s+(" + NUM + r")\s+([-+\u2212\u2013]?\d{1,3}[.,]\d{1,2})(?![\d.,])")
+
+
+def leer_filas_directo(texto):
+    """El informe actual (exportado de Power BI) trae cada fila en una línea: 'Novillo en 4ta bza. 5,950 5,997 -0,8',
+    mezclada con textos de los gráficos y repetida en varias páginas. Se buscan esas líneas completas y se
+    juntan las repetidas. Si la misma fila aparece con números distintos, el texto no es confiable."""
+    t = sin_acentos(re.sub(r"\s+", " ", texto)).lower()
+    vistas = {}
+    for m in FILA_DIRECTA.finditer(t):
+        g, tipo = m.group(1), m.group(2)
+        valores = (num(m.group(3)), num(m.group(4)), num(m.group(5)))
+        if vistas.setdefault((g, tipo), valores) != valores:
+            raise ErrorLectura("la fila '%s %s' aparece con números distintos" % (g, tipo))
+    return [(g, "%s %s" % (g.capitalize(), tipo), a, b, v) for (g, tipo), (a, b, v) in vistas.items()]
+
+
 def elegir(filas, grupo):
     """La fila 'gordo en 4ta balanza' de cada grupo: tiene 4ta y no es 'campo', ni 45 días, ni en pie."""
     candidatas = []
@@ -194,7 +214,7 @@ def elegir(filas, grupo):
             continue
         # la etiqueta puede traer palabras sueltas de más al principio: solo importa lo que está después del grupo
         candidatas.append((et, actual, anterior, var))
-    if len(candidatas) != 1:
+    if len({(c[1], c[2]) for c in candidatas}) != 1:
         raise ErrorLectura("no pude identificar la fila de %s en 4ta balanza (encontré %d)" % (grupo, len(candidatas)))
     return candidatas[0]
 
@@ -215,14 +235,22 @@ def regrupar(filas):
 
 def parsear(texto):
     desde, hasta, informe_al, inferida = leer_fechas(texto)
-    filas = leer_filas(texto)
-    if len(filas) < 6:
-        raise ErrorLectura("encontré solo %d filas de precios (esperaba unas 13)" % len(filas))
-    try:
-        elegidas = {g: elegir(filas, g) for g in GRUPOS}
-    except ErrorLectura:
-        filas = regrupar(filas)
-        elegidas = {g: elegir(filas, g) for g in GRUPOS}
+    elegidas = None
+    filas = leer_filas_directo(texto)
+    if filas:
+        try:
+            elegidas = {g: elegir(filas, g) for g in GRUPOS}
+        except ErrorLectura:
+            elegidas = None
+    if elegidas is None:
+        filas = leer_filas(texto)
+        if len(filas) < 6:
+            raise ErrorLectura("encontré solo %d filas de precios (esperaba unas 13)" % len(filas))
+        try:
+            elegidas = {g: elegir(filas, g) for g in GRUPOS}
+        except ErrorLectura:
+            filas = regrupar(filas)
+            elegidas = {g: elegir(filas, g) for g in GRUPOS}
     for g, (_, actual, _, _) in elegidas.items():
         if not (1.0 < actual < 15.0):
             raise ErrorLectura("el precio de %s (%s) está fuera de lo razonable" % (g, actual))
