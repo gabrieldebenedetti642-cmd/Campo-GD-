@@ -60,7 +60,7 @@ export const GRUPOS_PRECIOS = [
     { k: "sanidadCria", et: "Sanidad de cría", un: "USD/vaca por año", est: true, fuente: "Estimado (aftosa, brucelosis, reproductivas)" },
   ] },
   { grupo: "Campo", items: [
-    { k: "campo", et: "Arrendamiento o costo del campo", un: "USD/ha por año", est: true, fuente: "Estimado: poné lo que paga o lo que vale el tuyo" },
+    { k: "campo", et: "Renta del campo (arrendamiento)", un: "USD/ha por año", est: true, fuente: "Estimado: poné lo que paga o lo que vale el tuyo" },
   ] },
 ];
 
@@ -815,11 +815,11 @@ function resultadoLote(res, strip, tipo, c, P) {
   ]);
 
   const stats = el("div", { class: "stat-grid" }, [
-    stat("Margen por animal", usd(r.margen), "Después de pagar el campo y todos los costos", r.margen < 0),
+    stat("Margen por animal", usd(r.margen), "Después de pagar la renta y todos los costos", r.margen < 0),
     stat("Margen total (" + nf(r.cant) + " animales)", usd(r.margenTotal), enPesos(r.margenTotal), r.margenTotal < 0),
     stat("Margen por día por animal", r.margenDia === null ? "—" : usd(r.margenDia, 2), r.dias > 0 ? "En " + nf(r.dias) + " días" : "", r.margenDia !== null && r.margenDia < 0),
     stat("Margen por hectárea por año", r.margenHaAnio === null ? "—" : usd(r.margenHaAnio), r.margenHaAnio === null ? "Falta la carga del campo" : "Con " + nf(pos(c.carga), 2) + " animales por ha", r.margenHaAnio !== null && r.margenHaAnio < 0),
-    stat("Margen antes de pagar el campo", usd(r.margenBruto), "Por animal: lo que queda para el campo", r.margenBruto < 0),
+    stat("Margen antes de pagar la renta", usd(r.margenBruto), "Por animal: lo que queda para pagar la renta", r.margenBruto < 0),
     stat("Sobre lo invertido (por año)", r.retornoAnio === null ? "—" : pct(r.retornoAnio), "Margen sobre lo que se paga al comprar", r.retornoAnio !== null && r.retornoAnio < 0),
     stat("Peso de salida", nf(r.kgS, 0) + " kg", "Ganó " + nf(r.kgGanados, 0) + " kg"),
     stat("Costo de cada kg ganado", r.costoKg === null ? "—" : usd(r.costoKg, 2), "Sin contar lo que cuesta el animal"),
@@ -843,13 +843,13 @@ function resultadoLote(res, strip, tipo, c, P) {
     { et: "Flete", u: -r.flete, t: -r.flete * k },
     { et: "Ración", u: -r.racion, t: -r.racion * k },
     { et: "Sanidad", u: -r.sanidad, t: -r.sanidad * k },
-    { et: "Campo", u: -r.campo, t: -r.campo * k },
+    { et: "Renta del campo", u: -r.campo, t: -r.campo * k },
     { et: "Mano de obra y otros", u: -r.otros, t: -r.otros * k },
     { et: "Interés del capital", u: -r.interes, t: -r.interes * k },
     { et: "Total de costos", u: -r.costos, t: -r.costos * k, total: true },
     { sep: "Margen" },
-    { et: "Margen antes de pagar el campo", u: r.margenBruto, t: r.margenBruto * k, total: true },
-    { et: "Margen después de pagar el campo", u: r.margen, t: r.margenTotal, total: true, fuerte: true },
+    { et: "Margen antes de pagar la renta", u: r.margenBruto, t: r.margenBruto * k, total: true },
+    { et: "Margen después de pagar la renta", u: r.margen, t: r.margenTotal, total: true, fuerte: true },
   ];
   res.appendChild(tablaDesglose(filas, "Desglose (por animal y total)", "Por animal", "Total de " + nf(k) + " animales"));
 
@@ -885,10 +885,10 @@ function resultadoCria(res, strip, c, P) {
   ]);
 
   const stats = el("div", { class: "stat-grid" }, [
-    stat("Margen por vaca por año", usd(r.margen), "Después de pagar el campo y todos los costos", r.margen < 0),
+    stat("Margen por vaca por año", usd(r.margen), "Después de pagar la renta y todos los costos", r.margen < 0),
     stat("Margen total (" + nf(r.vacas) + " vacas)", usd(r.margenTotal), enPesos(r.margenTotal), r.margenTotal < 0),
     stat("Margen por hectárea", r.margenHa === null ? "—" : usd(r.margenHa), r.margenHa === null ? "Falta la carga del campo" : "Con " + nf(pos(c.carga), 2) + " vacas por ha", r.margenHa !== null && r.margenHa < 0),
-    stat("Margen antes de pagar el campo", usd(r.margenBruto), "Por vaca: lo que queda para el campo", r.margenBruto < 0),
+    stat("Margen antes de pagar la renta", usd(r.margenBruto), "Por vaca: lo que queda para pagar la renta", r.margenBruto < 0),
     stat("Kg de ternero por vaca", nf(r.kgTernero, 0) + " kg", nf(r.dest * 100, 0) + " % de destete a " + nf(r.kg, 0) + " kg"),
     stat("Costo de cada kg de ternero", r.costoKg === null ? "—" : usd(r.costoKg, 2), "Con el descarte de vacas ya descontado"),
     stat("Precio de equilibrio del ternero", r.eqTernero === null ? "—" : usd(r.eqTernero, 2), "Por kg en pie (promedio de machos y hembras): con menos perdés"),
@@ -909,12 +909,12 @@ function resultadoCria(res, strip, c, P) {
     { et: "Ración o suplemento", u: -r.supl, t: -r.supl * k },
     { et: "Mano de obra y otros", u: -r.otros, t: -r.otros * k },
     { et: "Comisión y flete de venta", u: -(r.comVenta + r.flete), t: -(r.comVenta + r.flete) * k },
-    { et: "Campo", u: -r.campo, t: -r.campo * k },
+    { et: "Renta del campo", u: -r.campo, t: -r.campo * k },
     { et: "Interés del capital", u: -r.interes, t: -r.interes * k },
     { et: "Total de costos", u: -r.costos, t: -r.costos * k, total: true },
     { sep: "Margen" },
-    { et: "Margen antes de pagar el campo", u: r.margenBruto, t: r.margenBruto * k, total: true },
-    { et: "Margen después de pagar el campo", u: r.margen, t: r.margenTotal, total: true, fuerte: true },
+    { et: "Margen antes de pagar la renta", u: r.margenBruto, t: r.margenBruto * k, total: true },
+    { et: "Margen después de pagar la renta", u: r.margen, t: r.margenTotal, total: true, fuerte: true },
   ];
   res.appendChild(tablaDesglose(filas, "Desglose (por vaca y total)", "Por vaca por año", "Total de " + nf(k) + " vacas"));
 
