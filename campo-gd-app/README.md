@@ -504,7 +504,9 @@ assets/logo_gd.png                          — tu logo
 
 El INAC publica una vez por semana (a mitad de semana) un PDF público con los precios de hacienda
 gorda: novillo, vaca y vaquillona, en pie y en 4ta balanza
-(https://www.inac.uy/innovaportal/file/17275/1/precios-de-hacienda-bovina-y-ovina.pdf).
+(página https://www.inac.uy/innovaportal/v/17274/37/innova.bs/precios-de-hacienda-bovinos-y-ovinos; el PDF es una
+exportación de un tablero de Power BI y su número de archivo ya cambió una vez, por eso el lector busca el enlace
+en la página y, si falla, prueba las direcciones conocidas).
 `.github/workflows/precios-inac.yml` lo baja cada 6 horas con `herramientas/leer_precios_inac.py`,
 lo lee (con `pdftotext` o `pypdf`) y, solo si cambió, guarda `datos/precios-inac.json` en el
 repositorio con un commit. Toma como novillo gordo y vaca gorda las filas "en 4ta bza." (no las "Campo"
