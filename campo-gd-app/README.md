@@ -276,6 +276,41 @@ puede cambiar a otra o a "Todas".
   de campo) y entran en la copia de seguridad (en el Excel de la copia, el dibujo
   figura como "imagen: está en la copia JSON"; la imagen completa está en el JSON).
   La ficha se dibuja en `js/guia.js` con el mismo formato en todos los casos.
+- **Simulador de margen** (en Hacienda y campo): una calculadora para probar cuánto
+  deja el **engorde de novillo** (a pasto, pasto con ración o corral), la **recría** y la
+  **cría**, antes de comprar o vender. Todo en USD. Arriba están los **precios del momento**
+  (novillo gordo, vaca gorda, ternero, ternera, novillo flaco y vaquillona de reposición;
+  ración de corral y suplemento; sanidad de engorde, recría y cría; costo del campo por
+  hectárea). Los de hacienda salen de la nota de mercado del 18/12/2026; ración, sanidad,
+  campo, ternera y vaquillona son **estimados** (marcados como tales) y se cambian con los
+  valores de cada uno. **Carga semanal:** se ponen los precios de la semana, se elige la
+  fecha y "Guardar precios de la semana" los deja como ajuste de cada campo
+  (`simulador_precios`, para que todos arranquen con los mismos) y anota una línea en el
+  **historial semanal** (`simulador_historial`: fecha, novillo gordo, vaca gorda, ternero,
+  ternera y novillo flaco, con el cambio del novillo gordo contra la línea anterior en USD y
+  en %). Misma fecha reemplaza la línea; no deja guardar fechas futuras ni anteriores a la
+  última del historial; cada línea se puede borrar sin tocar los precios actuales. Arriba
+  avisa cuántos días hace que no se actualizan si pasaron más de 7. Sin guardar, el cambio se
+  usa igual en el cálculo pero no lo ven los demás aparatos. **Actualizar desde INAC:** el botón (arriba y en el panel de precios) trae solo el
+  **novillo gordo** y la **vaca gorda** de la última semana del informe público de precios
+  de hacienda del INAC, los guarda con la fecha del último día de esa semana y suma una línea
+  al historial marcada "INAC" (esas líneas no traen terneros ni novillo flaco: el INAC no los
+  publica, y se muestran con guiones). Si el informe es más viejo que lo ya cargado, o ya está
+  cargado, o hay una línea hecha a mano con la misma fecha, no cambia nada y lo explica. Los
+  terneros y el novillo flaco siguen a mano; si pasan más de 7 días avisa. La lista completa
+  de la ACG (con terneros y reposición) es de suscripción y sus términos prohíben leerla con
+  un robot: no se usa. El botón lee `datos/precios-inac.json` (vía raw.githubusercontent.com),
+  que deja un robot de GitHub, ver "Robot de los precios del INAC" más abajo. Cada simulación muestra margen
+  por animal (o por vaca), total, por día, por hectárea, margen antes y después de pagar el
+  campo, precio de venta de equilibrio y precio máximo de compra, el desglose de ingresos y
+  costos, y una tabla de sensibilidad explicada (precio de venta contra precio de compra; en
+  cría, precio del ternero contra porcentaje de destete): casilleros verdes si ganás y rojos
+  si perdés, el caso del usuario marcado "TU CASO", y un recuadro "Cómo leerlo con tu caso"
+  con el efecto de cada 5 % y los precios (o el destete) mínimos para no perder. En los casilleros de precio del caso,
+  vacío quiere decir "usar el del momento". **No guarda ningún caso** ni toca Lotes,
+  Existencias, Ingresos ni Egresos. Las cuentas están en `js/simulador.js` (`calcLote`,
+  `calcCria`). "Descargar Excel" baja los precios, los datos del caso, el desglose, la
+  sensibilidad y el historial semanal de precios de la simulación que se está viendo.
 
 **Agricultura** (grupo propio en la barra de arriba):
 - **Registrar siembra** (paso 1): campaña (se propone sola según la fecha: de
@@ -453,6 +488,10 @@ js/respaldo.js                       — copia de seguridad de toda la base (.js
 js/tema.js                              — modo día / noche (sol y luna) y colores de los gráficos
 js/trazabilidad.js                   — vista de Trazabilidad (registro por caravana, DICOSE, traslados)
 js/guia.js                              — vista de Datos de guía (titulares y ficha como imagen)
+js/simulador.js                        — vista del Simulador de margen (engorde, recría y cría; precios del momento)
+herramientas/leer_precios_inac.py      — lee el PDF del INAC y deja datos/precios-inac.json (lo corre el robot)
+datos/precios-inac.json                — último informe del INAC leído (novillo, vaca y vaquillona gordos)
+../.github/workflows/precios-inac.yml  — robot de GitHub: cada 6 horas busca un informe nuevo del INAC
 js/lluvias.js                        — vista de Lluvias (con grilla mensual)
 js/labores.js                          — vista de Labores (con resumen por tipo)
 js/apuntes.js                            — vista de Apuntes (mantenimiento)
@@ -460,3 +499,17 @@ js/campo.js                                — elegir/crear campo al entrar, y c
 js/app.js                                  — navegación entre vistas
 assets/logo_gd.png                          — tu logo
 ```
+
+## Robot de los precios del INAC
+
+El INAC publica una vez por semana (a mitad de semana) un PDF público con los precios de hacienda
+gorda: novillo, vaca y vaquillona, en pie y en 4ta balanza
+(https://www.inac.uy/innovaportal/file/17275/1/precios-de-hacienda-bovina-y-ovina.pdf).
+`.github/workflows/precios-inac.yml` lo baja cada 6 horas con `herramientas/leer_precios_inac.py`,
+lo lee (con `pdftotext` o `pypdf`) y, solo si cambió, guarda `datos/precios-inac.json` en el
+repositorio con un commit. Toma como novillo gordo y vaca gorda las filas "en 4ta bza." (no las "Campo"
+ni las de "45 días a levantar" ni las "en pie"). Si no puede leer bien el informe (formato distinto,
+precio fuera de lo razonable, sin semana) **no toca el archivo** y sale con error: el robot queda en
+rojo y GitHub avisa por mail al dueño del repositorio, y el botón sigue usando lo último bueno.
+Se puede correr a mano desde la pestaña Actions > "Precios del INAC" > Run workflow, y desde una
+terminal con `python3 campo-gd-app/herramientas/leer_precios_inac.py` (o `--pdf archivo.pdf`).
